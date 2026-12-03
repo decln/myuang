@@ -1203,8 +1203,7 @@ input[type="range"].studio-slider.savings {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.45);
-  backdrop-filter: blur(4px);
+  background: rgba(15, 23, 42, 0.58); /* flat translucent scrim, no blur */
   display: none;
   align-items: flex-end;
   justify-content: center;
@@ -1214,7 +1213,9 @@ input[type="range"].studio-slider.savings {
 
 .modal-backdrop.open {
   display: flex;
+  animation: scrimIn 0.16s ease-out; /* opacity only: composited */
 }
+@keyframes scrimIn { from { opacity: 0; } to { opacity: 1; } }
 
 .modal-sheet {
   width: 100%;
@@ -1228,12 +1229,15 @@ input[type="range"].studio-slider.savings {
   gap: 12px;
   max-height: 88vh;
   overflow-y: auto;
-  animation: sheetUp 0.28s var(--spring);
+  border: 1px solid var(--border-subtle);
+  contain: layout paint;
+  will-change: transform, opacity;
+  animation: sheetUp 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 @keyframes sheetUp {
-  from { transform: translateY(24px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
+  from { transform: translate3d(0, 20px, 0); opacity: 0; }
+  to { transform: translate3d(0, 0, 0); opacity: 1; }
 }
 
 .modal-head {
@@ -1910,9 +1914,7 @@ button.switch-toggle { padding: 0; }
 }
 
 :root[data-theme="dark"] .dock {
-  background: rgba(19, 25, 38, 0.92);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: rgba(19, 25, 38, 0.96); /* near-opaque instead of a live blur */
   border: 1px solid rgba(148, 163, 184, 0.16);
 }
 :root[data-theme="dark"] .dock-tab.active {
@@ -2130,16 +2132,19 @@ button.switch-toggle { padding: 0; }
 .tour-backdrop { position: absolute; inset: 0; background: transparent; }
 .tour-spotlight {
   position: fixed; top: 0; left: 0; width: 0; height: 0; border-radius: 18px;
-  box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.72), 0 0 0 2px var(--emerald), 0 0 24px 2px rgba(16, 185, 129, 0.35);
+  box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.72), 0 0 0 2px var(--emerald);
   pointer-events: none;
-  transition: top 0.35s var(--spring), left 0.35s var(--spring), width 0.35s var(--spring), height 0.35s var(--spring);
+  transform: translate3d(0, 0, 0);
+  will-change: transform, opacity;
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); /* position moves on the compositor; size snaps */
 }
 .tour-card {
-  position: fixed; width: min(340px, calc(100vw - 24px)); box-sizing: border-box;
+  position: fixed; top: 0; left: 0; width: min(340px, calc(100vw - 24px)); box-sizing: border-box;
+  transform: translate3d(0, 0, 0); will-change: transform, opacity;
   background: var(--bg-card); color: var(--ink-primary);
   border: 1px solid var(--border-subtle); border-radius: 18px;
   box-shadow: var(--shadow-float); padding: 16px 16px 14px; outline: none;
-  transition: top 0.35s var(--spring), left 0.35s var(--spring);
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 :root[data-theme="dark"] .tour-card { background: #1C2436; }
 .tour-step { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--emerald-dark); margin-bottom: 4px; }

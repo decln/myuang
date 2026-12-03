@@ -1,4 +1,4 @@
-const CACHE_NAME = 'myuang-shell-v5';
+const CACHE_NAME = 'myuang-shell-v6';
 const API_CACHE = 'myuang-api-v1';
 
 const APP_SHELL = [

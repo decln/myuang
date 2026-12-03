@@ -2954,7 +2954,6 @@ function fillSettings() {
   sw.setAttribute('aria-checked', String(!!us().privacyMask));
   if (document.activeElement !== $('hourlyWageInput')) $('hourlyWageInput').value = us().hourlyWage > 0 ? editable(us().hourlyWage) : '';
   renderCloud();
-  renderCloud();
   ui.resetArmed = false;
   ui.clearArmed = false;
   $('resetDataBtn').textContent = tr('Reset to Demo Data');
@@ -4046,7 +4045,7 @@ const TOUR_STEPS = [
   },
 ];
 
-const tour = { active: false, index: 0, prevFocus: null, autoTimer: null, bound: false };
+const tour = { active: false, index: 0, prevFocus: null, autoTimer: null, bound: false, cache: null };
 
 function tourViewport() {
   const de = document.documentElement || {};
@@ -4056,29 +4055,49 @@ function tourViewport() {
   };
 }
 
-function positionTour() {
-  if (!tour.active) return;
+const pageScrollY = () => window.pageYOffset || window.scrollY || 0;
+
+/**
+ * Bounds are measured once per step (document coordinates) and cached; scrolling only does
+ * arithmetic (no getBoundingClientRect / offsetHeight = no forced layout). Resize or a new
+ * step invalidates the cache.
+ */
+function measureTour() {
   const step = TOUR_STEPS[tour.index];
   const el = step.target();
+  const { w: vw, h: vh } = tourViewport();
+  let rect = null;
+  if (el && el.getBoundingClientRect) {
+    const r = el.getBoundingClientRect();
+    rect = { top: r.top + pageScrollY(), left: r.left, width: r.width, height: r.height };
+  }
+  tour.cache = { rect, vw, vh, cardH: $('tourCard').offsetHeight || 260 };
+}
+
+function positionTour() {
+  if (!tour.active) return;
+  if (!tour.cache) measureTour();
+  const { rect, cardH: cachedCardH } = tour.cache;
   const { w: vw, h: vh } = tourViewport();
   const spot = $('tourSpotlight').style;
   const card = $('tourCard');
   const pad = 8; const margin = 12;
   let top = vh * 0.3; let left = vw * 0.1; let width = vw * 0.8; let height = vh * 0.2;
-  if (el && el.getBoundingClientRect) {
-    const r = el.getBoundingClientRect();
-    top = Math.max(r.top - pad, 6);
-    const bottom = Math.min(r.top + r.height + pad, vh - 6);
-    left = Math.max(r.left - pad, 6);
-    const right = Math.min(r.left + r.width + pad, vw - 6);
+  if (rect) {
+    const rTop = rect.top - pageScrollY();
+    top = Math.max(rTop - pad, 6);
+    const bottom = Math.min(rTop + rect.height + pad, vh - 6);
+    left = Math.max(rect.left - pad, 6);
+    const right = Math.min(rect.left + rect.width + pad, vw - 6);
     width = Math.max(right - left, 20);
     height = Math.max(bottom - top, 20);
   }
-  spot.top = `${Math.round(top)}px`; spot.left = `${Math.round(left)}px`;
+  spot.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
+  spot.top = '0px'; spot.left = '0px';
   spot.width = `${Math.round(width)}px`; spot.height = `${Math.round(height)}px`;
 
   const cardW = Math.min(340, vw - 24);
-  const cardH = card.offsetHeight || 260;
+  const cardH = cachedCardH;
   const below = vh - (top + height) - margin;
   const above = top - margin;
   let cTop;
@@ -4086,8 +4105,16 @@ function positionTour() {
   else if (above >= cardH + margin) cTop = top - cardH - margin;
   else cTop = vh - cardH - margin; // target fills the screen: dock the card at the bottom
   const cLeft = clamp(left + width / 2 - cardW / 2, margin, Math.max(margin, vw - cardW - margin));
-  card.style.top = `${Math.round(clamp(cTop, margin, Math.max(margin, vh - cardH - margin)))}px`;
-  card.style.left = `${Math.round(cLeft)}px`;
+  const cardY = Math.round(clamp(cTop, margin, Math.max(margin, vh - cardH - margin)));
+  card.style.transform = `translate3d(${Math.round(cLeft)}px, ${cardY}px, 0)`;
+  card.style.top = '0px'; card.style.left = '0px';
+}
+
+let tourRaf = 0;
+function schedulePositionTour(remeasure) {
+  if (remeasure) tour.cache = null;
+  if (tourRaf || !tour.active) return;
+  tourRaf = requestAnimationFrame(() => { tourRaf = 0; positionTour(); });
 }
 
 function renderTourStep(index) {
@@ -4103,12 +4130,12 @@ function renderTourStep(index) {
   $('tourNextBtn').textContent = tr(last ? 'Finish' : 'Next');
   $('tourBackBtn').disabled = i === 0;
   const el = step.target();
+  tour.cache = null;
   if (el && el.scrollIntoView && el.getBoundingClientRect) {
     const tall = el.getBoundingClientRect().height > tourViewport().h * 0.6;
     el.scrollIntoView({ block: tall ? 'start' : 'center', behavior: 'auto' });
   }
-  positionTour();
-  requestAnimationFrame(positionTour); // re-measure once the card has its final text/size
+  positionTour(); // one measurement for this step, then cached
 }
 
 function startInvestTour() {
@@ -4160,8 +4187,8 @@ function bindTour() {
     else if (e.key === 'ArrowLeft') { e.preventDefault(); tourBack(); }
     else if (e.key === 'Escape') { e.preventDefault(); endInvestTour(); }
   });
-  window.addEventListener('resize', positionTour);
-  window.addEventListener('scroll', positionTour, { passive: true });
+  window.addEventListener('resize', () => schedulePositionTour(true));
+  window.addEventListener('scroll', () => schedulePositionTour(false), { passive: true });
 }
 
 /* ========================================================================== */
