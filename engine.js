@@ -45,7 +45,28 @@ function numOr(v, fallback) {
 
 const idr = (v) => Math.round(numOr(v, 0));
 const safeFx = (fx) => (numOr(fx, 0) > 0 ? Number(fx) : DEFAULT_FX_RATE_IDR);
-const unitScale = (assetType) => (assetType === 'CRYPTO' ? SATOSHI_SCALE : 1);
+const STOCK_SCALE = 1000000; // stocks / ETFs: 10^6 units = 1 share (6 decimals)
+
+/** Integer units per whole share/coin: crypto 10^8 (satoshi), everything else 10^6 (micro-shares). */
+export const unitScale = (assetType) => (assetType === 'CRYPTO' ? SATOSHI_SCALE : STOCK_SCALE);
+export const unitDecimals = (assetType) => (assetType === 'CRYPTO' ? 8 : 6);
+
+/** Quantity typed by the user (shares / coins / IDX lots) -> integer units. */
+export function qtyToUnits(qty, assetType, isLot = false) {
+  const q = Number(qty);
+  if (!Number.isFinite(q) || q <= 0) return 0;
+  const mult = isLot && assetType === 'IDX' ? 100 : 1;
+  return Math.round(q * mult * unitScale(assetType));
+}
+
+/** Rupiah amount at a per-unit IDR price -> integer units (6 decimals, crypto 8). */
+export function amountToUnits(amountIDR, priceIDR, assetType) {
+  const a = Number(amountIDR); const p = Number(priceIDR);
+  if (!(a > 0) || !(p > 0)) return 0;
+  return Math.round((a / p) * unitScale(assetType));
+}
+
+export const unitsToQty = (units, assetType) => units / unitScale(assetType);
 
 function median(sorted) {
   const n = sorted.length;
@@ -854,9 +875,9 @@ export function verifyEngineInvariants() {
   {
     const pf = derivePortfolio({
       investmentTrades: [
-        { id: 't1', date: '2026-01-02', action: 'BUY', ticker: 'BBCA.JK', assetType: 'IDX', units: 300, pricePerUnitIDR: 9000, feeIDR: 0 },
-        { id: 't2', date: '2026-02-02', action: 'SELL', ticker: 'BBCA.JK', assetType: 'IDX', units: 500, pricePerUnitIDR: 10000, feeIDR: 0 },
-        { id: 't3', date: '2026-03-02', action: 'SELL', ticker: 'BBCA.JK', assetType: 'IDX', units: 100, pricePerUnitIDR: 10000, feeIDR: 0 },
+        { id: 't1', date: '2026-01-02', action: 'BUY', ticker: 'BBCA.JK', assetType: 'IDX', units: 300000000, pricePerUnitIDR: 9000, feeIDR: 0 },
+        { id: 't2', date: '2026-02-02', action: 'SELL', ticker: 'BBCA.JK', assetType: 'IDX', units: 500000000, pricePerUnitIDR: 10000, feeIDR: 0 },
+        { id: 't3', date: '2026-03-02', action: 'SELL', ticker: 'BBCA.JK', assetType: 'IDX', units: 100000000, pricePerUnitIDR: 10000, feeIDR: 0 },
       ],
       userSettings: baseSettings,
     }, {});

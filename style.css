@@ -2303,4 +2303,7 @@ button.switch-toggle { padding: 0; }
 .asset-preset-tag { font-size: 11px; font-weight: 700; color: var(--ink-secondary); white-space: nowrap; }
 .asset-custom { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
 .asset-custom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.asset-qty { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.asset-qty [hidden] { display: none !important; }
+.asset-qty .seg-control { align-self: flex-start; }
 .asset-error { color: var(--coral, #F43F5E); }

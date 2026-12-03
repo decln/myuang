@@ -17,6 +17,7 @@ import {
   getTodayISO, addDaysISO, diffDaysISO, formatShortDate as formatShortDateEn, nextPaydayISO, paydayConfigFrom, nextPaydayFromConfig,
   parseSmartAmount, formatMoney, formatCompact, formatEditableAmount,
   derivePortfolio, deriveTimeline, deriveTelemetry,
+  unitScale, unitDecimals, qtyToUnits, amountToUnits, unitsToQty,
 } from './engine.js';
 import { hydrateTickerPrediction, createSeedMarketCache, createFallbackMarketEntry, computeTechnicalSeries } from './predictor.js';
 import {
@@ -321,6 +322,15 @@ const I18N = {
   "ticker_symbol": "Ticker symbol",
   "target_weight_pct_optional": "Target weight % (optional)",
   "manual_fallback_price_optional": "Manual / fallback price (optional)",
+  "initial_position_optional": "Initial position (optional)",
+  "by_amount_rp": "By Amount (Rp)",
+  "by_units_lots": "By Units/Lots",
+  "investment_amount_rp": "Investment amount (Rp)",
+  "quantity": "Quantity",
+  "unit": "Unit",
+  "shares": "Shares",
+  "lots_1_lot_100_shares": "Lots (1 lot = 100 shares)",
+  "leave_empty_to_add_the_asset_without_a_position": "Leave empty to add the asset without a position.",
   "type_a_symbol_idx_tickers_get_jk_automatically": "Type a symbol — IDX tickers get .JK automatically.",
   "edit_wishlist_item": "Edit Wishlist Item",
   "item_name": "Item Name",
@@ -359,6 +369,8 @@ const I18N = {
   "ph_e_g_bbni_or_aapl": "e.g. BBNI or AAPL",
   "ph_0": "0",
   "ph_e_g_9850": "e.g. 9850",
+  "ph_e_g_50000": "e.g. 50000",
+  "ph_e_g_0_5": "e.g. 0.5",
   "ti_account": "Account",
   "ti_switch_currency": "Switch currency",
   "ti_switch_language": "Switch language",
@@ -547,6 +559,15 @@ const I18N = {
   "ticker_symbol": "Simbol ticker",
   "target_weight_pct_optional": "Bobot target % (opsional)",
   "manual_fallback_price_optional": "Harga manual / cadangan (opsional)",
+  "initial_position_optional": "Posisi awal (opsional)",
+  "by_amount_rp": "Berdasarkan Nominal (Rp)",
+  "by_units_lots": "Berdasarkan Unit/Lot",
+  "investment_amount_rp": "Nominal investasi (Rp)",
+  "quantity": "Jumlah",
+  "unit": "Satuan",
+  "shares": "Lembar",
+  "lots_1_lot_100_shares": "Lot (1 lot = 100 lembar)",
+  "leave_empty_to_add_the_asset_without_a_position": "Kosongkan untuk menambah aset tanpa posisi.",
   "type_a_symbol_idx_tickers_get_jk_automatically": "Ketik simbol — ticker IDX otomatis diberi .JK.",
   "edit_wishlist_item": "Ubah Item Keinginan",
   "item_name": "Nama Item",
@@ -585,6 +606,8 @@ const I18N = {
   "ph_e_g_bbni_or_aapl": "mis. BBNI atau AAPL",
   "ph_0": "0",
   "ph_e_g_9850": "mis. 9850",
+  "ph_e_g_50000": "mis. 50000",
+  "ph_e_g_0_5": "mis. 0,5",
   "ti_account": "Akun",
   "ti_switch_currency": "Ganti mata uang",
   "ti_switch_language": "Ganti bahasa",
@@ -751,7 +774,18 @@ const I18N = {
   "by": "pada",
   "Step": "Langkah",
   "of": "dari",
-  "Goal Pin": "Pin Target"
+  "Goal Pin": "Pin Target",
+  "Leave empty to add the asset without a position.": "Kosongkan untuk menambah aset tanpa posisi.",
+  "Amount must be above 0": "Nominal harus lebih dari 0",
+  "Quantity must be above 0": "Jumlah harus lebih dari 0",
+  "Quantity too small": "Jumlah terlalu kecil",
+  "Live price will be fetched to size the position.": "Harga terkini akan diambil untuk menghitung posisi.",
+  "Enter a manual price to size the position.": "Masukkan harga manual untuk menghitung posisi.",
+  "Enter a manual price to size the position": "Masukkan harga manual untuk menghitung posisi",
+  "Position added": "Posisi ditambahkan",
+  "Couldn't get a price — asset added without a position": "Harga tidak tersedia — aset ditambahkan tanpa posisi",
+  "Crypto is traded in coins, not lots": "Kripto diperdagangkan per koin, bukan lot",
+  "Lots only apply to IDX stocks": "Lot hanya berlaku untuk saham IDX"
  }
 };
 /* I18N:END */
@@ -1865,10 +1899,18 @@ function renderInsights() {
 
 const pnlClass = (v) => (v > 0 ? 'pos' : v < 0 ? 'neg' : '');
 
+/** Locale-aware quantity: EN 1,234.5 / ID 1.234,5; up to 6 decimals (8 for crypto), trailing zeros trimmed. */
+function fmtQtyNumber(q, maxDp) {
+  return Number(q).toLocaleString(LANG === 'id' ? 'id-ID' : 'en-US', { minimumFractionDigits: 0, maximumFractionDigits: maxDp });
+}
+const fmtUnits = (units, assetType) => fmtQtyNumber(unitsToQty(units, assetType), unitDecimals(assetType));
+const shareWord = () => (LANG === 'id' ? 'lbr' : 'sh');
+
 function unitsLabel(h) {
-  if (h.assetType === 'CRYPTO') return `${(h.units / SATOSHI).toFixed(8).replace(/\.?0+$/, '') || '0'} ${h.ticker}`;
-  if (h.assetType === 'IDX') return `${h.units.toLocaleString('id-ID')} sh (${(h.units / 100).toLocaleString('id-ID')} lot)`;
-  return `${h.units.toLocaleString('id-ID')} sh`;
+  const qty = fmtUnits(h.units, h.assetType);
+  if (h.assetType === 'CRYPTO') return `${qty} ${h.ticker}`;
+  if (h.assetType === 'IDX') return `${qty} ${shareWord()} (${fmtQtyNumber(unitsToQty(h.units, 'IDX') / 100, 6)} lot)`;
+  return `${qty} ${shareWord()}`;
 }
 
 function diagnosticsText(ticker) {
@@ -2378,6 +2420,50 @@ function readAssetForm() {
   return { market, norm };
 }
 
+/** Reads the optional initial position. empty -> nothing typed; spec is the raw entry, units need a price. */
+function readAssetPosition(norm) {
+  const mode = ui.assetQtyMode === 'units' ? 'units' : 'amount';
+  if (mode === 'amount') {
+    const amountIDR = parseSmartAmount($('assetAmountInput').value, 'IDR', fxr());
+    if (!($('assetAmountInput').value || '').trim()) return { empty: true };
+    return Number.isFinite(amountIDR) && amountIDR > 0 ? { spec: { mode, amountIDR } } : { error: 'Amount must be above 0' };
+  }
+  const raw = String($('assetUnitsInput').value || '').trim();
+  if (!raw) return { empty: true };
+  const qty = Number(raw.replace(',', '.'));
+  if (!(qty > 0)) return { error: 'Quantity must be above 0' };
+  const isLot = !!norm && norm.assetType === 'IDX' && $('assetUnitKindSelect').value === 'LOT';
+  return { spec: { mode, qty, isLot } };
+}
+
+function renderAssetQtyHint() {
+  const { norm } = readAssetForm();
+  const hint = $('assetQtyHint');
+  hint.classList.remove('asset-error');
+  const amountMode = ui.assetQtyMode !== 'units';
+  $('assetQtyAmountBtn').classList.toggle('active', amountMode);
+  $('assetQtyUnitsBtn').classList.toggle('active', !amountMode);
+  $('assetQtyAmountBtn').setAttribute('aria-pressed', String(amountMode));
+  $('assetQtyUnitsBtn').setAttribute('aria-pressed', String(!amountMode));
+  $('assetQtyAmountRow').hidden = !amountMode;
+  $('assetQtyUnitsRow').hidden = amountMode;
+  $('assetUnitKindWrap').hidden = !(norm && norm.assetType === 'IDX');
+  const pos = readAssetPosition(norm);
+  if (pos.empty || !norm) { hint.textContent = tr('Leave empty to add the asset without a position.'); return; }
+  if (pos.error) { hint.textContent = tr(pos.error); hint.classList.add('asset-error'); return; }
+  const manual = parsePriceNumber($('assetPriceInput').value);
+  const price = entryPriceIDR(norm.ticker, norm.nativeCurrency, Number.isFinite(manual) && manual > 0 ? manual : 0);
+  if (!(price > 0)) {
+    hint.textContent = tr(resolveMarketProxyUrl(state) ? 'Live price will be fetched to size the position.' : 'Enter a manual price to size the position.');
+    return;
+  }
+  const units = initialUnits(pos.spec, norm.assetType, price);
+  if (units <= 0) { hint.textContent = tr('Quantity too small'); hint.classList.add('asset-error'); return; }
+  const gross = Math.round((units / unitScale(norm.assetType)) * price);
+  const word = norm.assetType === 'CRYPTO' ? norm.ticker : shareWord();
+  hint.textContent = `≈ ${fmtUnits(units, norm.assetType)} ${word} @ ${money(price)} = ${money(gross)}`;
+}
+
 function renderAssetResolvedHint() {
   const { norm } = readAssetForm();
   const hint = $('assetResolvedHint');
@@ -2385,6 +2471,7 @@ function renderAssetResolvedHint() {
   if (!$('assetTickerInput').value.trim()) hint.textContent = tr('Type a symbol — IDX tickers get .JK automatically.');
   else if (!norm) { hint.textContent = tr('That ticker looks invalid'); hint.classList.add('asset-error'); }
   else hint.textContent = `→ ${norm.ticker} • ${norm.assetType === 'IDX' ? 'IDX' : norm.assetType === 'CRYPTO' ? 'Crypto' : 'US / Global'} • ${norm.nativeCurrency}`;
+  renderAssetQtyHint();
 }
 
 function openAddAsset() {
@@ -2393,22 +2480,54 @@ function openAddAsset() {
   $('assetTickerInput').value = '';
   $('assetTargetInput').value = '';
   $('assetPriceInput').value = '';
+  $('assetAmountInput').value = '';
+  $('assetUnitsInput').value = '';
+  $('assetUnitKindSelect').value = 'UNIT';
+  ui.assetQtyMode = 'amount';
   renderAssetPresets();
   renderAssetResolvedHint();
   openModal('addAssetModal');
 }
 
 /** Track a new asset (any number). Returns true when added. */
-function addAsset({ ticker, assetType, nativeCurrency, name = '', manualPrice = 0, targetBps = 0 }) {
+/** Initial position: { mode: 'amount'|'units', amountIDR, qty, isLot } -> integer units at a given IDR price. */
+function initialUnits(spec, assetType, priceIDR) {
+  if (!spec || !(priceIDR > 0)) return 0;
+  return spec.mode === 'amount' ? amountToUnits(spec.amountIDR, priceIDR, assetType) : qtyToUnits(spec.qty, assetType, !!spec.isLot);
+}
+
+/** Price (IDR) usable right now for a not-yet-tracked asset: manual price, else any cached/seed quote. */
+function entryPriceIDR(ticker, nativeCurrency, manualPrice) {
+  if (manualPrice > 0) return Math.round(nativeCurrency === 'USD' ? manualPrice * fxr() : manualPrice);
+  const e = market[ticker];
+  return e && e.latestPriceIDR > 0 ? e.latestPriceIDR : 0;
+}
+
+function makeInitialTrade(spec, ticker, assetType, priceIDR) {
+  const units = initialUnits(spec, assetType, priceIDR);
+  if (units <= 0) return null;
+  return { id: genId('tr'), date: todayISO(), action: 'BUY', ticker, assetType, units, pricePerUnitIDR: priceIDR, feeIDR: 0 };
+}
+
+function addAsset({ ticker, assetType, nativeCurrency, name = '', manualPrice = 0, targetBps = 0, initial = null }) {
   if (trackedAsset(ticker)) { toast(`${ticker} ${tr('is already tracked')}`); return false; }
+  const priceNow = initial ? entryPriceIDR(ticker, nativeCurrency, manualPrice) : 0;
+  const trade = initial && priceNow > 0 ? makeInitialTrade(initial, ticker, assetType, priceNow) : null;
   commit('Asset added', () => {
     state.assets.push({ ticker, name, assetType, nativeCurrency, manualPrice: Math.max(0, manualPrice || 0) });
     if (!us().assetPrefs[ticker]) us().assetPrefs[ticker] = { targetAllocBps: 0, includeInTimeline: true };
     if (targetBps > 0) us().assetPrefs[ticker].targetAllocBps = clamp(Math.round(targetBps), 0, 10000);
+    if (trade) state.investmentTrades.push(trade);
   }, { market: true });
   if (resolveMarketProxyUrl(state)) {
     syncMarketQuotes([ticker], true).then((res) => {
       if (res && res.ok) toast(`Live history loaded for ${ticker}`, null, 3200);
+      if (initial && !trade) {
+        // no price was known when the asset was added: size the position from the freshly loaded quote
+        const late = makeInitialTrade(initial, ticker, assetType, latestPriceFor(ticker));
+        if (late && trackedAsset(ticker)) commit('Position added', () => { state.investmentTrades.push(late); });
+        else toast("Couldn't get a price — asset added without a position");
+      }
     });
   }
   return true;
@@ -2439,13 +2558,24 @@ function bindAssets() {
   });
   $('assetMarketSelect').addEventListener('change', renderAssetResolvedHint);
   $('assetTickerInput').addEventListener('input', renderAssetResolvedHint);
+  $('assetQtyAmountBtn').addEventListener('click', () => { ui.assetQtyMode = 'amount'; renderAssetQtyHint(); });
+  $('assetQtyUnitsBtn').addEventListener('click', () => { ui.assetQtyMode = 'units'; renderAssetQtyHint(); });
+  for (const id of ['assetAmountInput', 'assetUnitsInput', 'assetPriceInput']) $(id).addEventListener('input', renderAssetQtyHint);
+  $('assetUnitKindSelect').addEventListener('change', renderAssetQtyHint);
   $('assetAddSubmitBtn').addEventListener('click', () => {
     const { norm } = readAssetForm();
     if (!$('assetTickerInput').value.trim()) { toast('Enter a ticker symbol'); return; }
     if (!norm) { toast('That ticker looks invalid'); return; }
     const price = parsePriceNumber($('assetPriceInput').value);
     const target = numOr($('assetTargetInput').value, 0);
-    const ok = addAsset({ ...norm, manualPrice: Number.isFinite(price) && price > 0 ? price : 0, targetBps: target * 100 });
+    const manualPrice = Number.isFinite(price) && price > 0 ? price : 0;
+    const pos = readAssetPosition(norm);
+    if (pos.error) { toast(pos.error); return; }
+    if (pos.spec && !(entryPriceIDR(norm.ticker, norm.nativeCurrency, manualPrice) > 0) && !resolveMarketProxyUrl(state)) {
+      toast('Enter a manual price to size the position');
+      return;
+    }
+    const ok = addAsset({ ...norm, manualPrice, targetBps: target * 100, initial: pos.spec || null });
     if (ok) closeModal('addAssetModal');
   });
   $('holdingsContainer').addEventListener('click', (e) => {
@@ -2510,16 +2640,9 @@ function parseTradeInput(raw, side) {
   const qty = Number(String(qtyS).replace(',', '.'));
   if (!(qty > 0)) return { ok: false, error: 'Quantity must be above 0' };
   const isLot = unitS && /^lot/i.test(unitS);
-
-  let units;
-  if (assetType === 'CRYPTO') {
-    if (isLot) return { ok: false, error: 'Crypto is traded in coins, not lots' };
-    units = Math.round(qty * SATOSHI);
-  } else {
-    if (!Number.isInteger(qty)) return { ok: false, error: 'Whole shares or lots only' };
-    if (isLot && assetType !== 'IDX') return { ok: false, error: 'Lots only apply to IDX stocks' };
-    units = isLot ? qty * 100 : qty;
-  }
+  if (isLot && assetType === 'CRYPTO') return { ok: false, error: 'Crypto is traded in coins, not lots' };
+  if (isLot && assetType !== 'IDX') return { ok: false, error: 'Lots only apply to IDX stocks' };
+  const units = qtyToUnits(qty, assetType, !!isLot); // fractional quantities are fine (6 decimals, crypto 8)
   if (units <= 0) return { ok: false, error: 'Quantity too small' };
 
   let priceIDR = 0;
@@ -2537,8 +2660,7 @@ function parseTradeInput(raw, side) {
   }
   if (!(priceIDR > 0)) return { ok: false, error: `No price known for ${ticker} — add "@ price"` };
 
-  const scale = assetType === 'CRYPTO' ? SATOSHI : 1;
-  const gross = Math.round((units / scale) * priceIDR);
+  const gross = Math.round((units / unitScale(assetType)) * priceIDR);
   const held = derived ? (derived.pf.holdings.find((h) => h.ticker === ticker) || { units: 0 }).units : 0;
   if (side === 'SELL' && units > held) {
     return { ok: false, error: `You hold only ${held > 0 ? unitsLabel({ units: held, assetType, ticker }) : 'none of ' + ticker}` };
@@ -2567,7 +2689,7 @@ function renderTradePreview() {
   } else {
     const fee = parseAmt($('tradeFeeInput').value);
     const total = side === 'BUY' ? p.gross + fee : p.gross - fee;
-    let line = `${side} ${p.assetType === 'CRYPTO' ? (p.units / SATOSHI).toString() : p.units.toLocaleString('id-ID')} ${p.ticker} @ ${money(p.priceIDR)}${p.priceSource === 'cached' ? ' (cached)' : ''} = ${money(total)}`;
+    let line = `${side} ${fmtUnits(p.units, p.assetType)} ${p.ticker} @ ${money(p.priceIDR)}${p.priceSource === 'cached' ? ' (cached)' : ''} = ${money(total)}`;
     if (side === 'BUY' && $('tradeCashCheck').checked && total > us().liquidBalance) line += ' • exceeds cash';
     box.textContent = line;
     box.classList.add(side === 'BUY' && $('tradeCashCheck').checked && total > us().liquidBalance ? 'err' : 'ok');
@@ -4224,7 +4346,7 @@ function init() {
     setTimeout(() => { loadAccountData('boot'); }, 0);
   }
 
-  window.myuang = { addAsset, removeAsset, get state() { return state; }, get derived() { return derived; }, get market() { return market; },
+  window.myuang = { addAsset, removeAsset, unitsLabel, get state() { return state; }, get derived() { return derived; }, get market() { return market; },
     tour: { start: startInvestTour, end: endInvestTour, render: renderTourStep, get index() { return tour.index; }, get active() { return tour.active; }, steps: TOUR_STEPS } };
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

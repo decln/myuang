@@ -1049,6 +1049,27 @@
           <label class="stress-field"><span class="micro-label" data-i18n="manual_fallback_price_optional">Manual / fallback price (optional)</span>
             <input type="text" id="assetPriceInput" class="text-input white tabular" placeholder="e.g. 9850" inputmode="decimal" autocomplete="off" aria-label="Manual fallback price"  data-i18n-placeholder="ph_e_g_9850" /></label>
         </div>
+        <div class="asset-qty">
+          <span class="micro-label" data-i18n="initial_position_optional">Initial position (optional)</span>
+          <div class="seg-control" role="group" aria-label="Quantity mode">
+            <button type="button" class="seg-btn active" id="assetQtyAmountBtn" aria-pressed="true" data-i18n="by_amount_rp">By Amount (Rp)</button>
+            <button type="button" class="seg-btn" id="assetQtyUnitsBtn" aria-pressed="false" data-i18n="by_units_lots">By Units/Lots</button>
+          </div>
+          <div id="assetQtyAmountRow">
+            <label class="stress-field"><span class="micro-label" data-i18n="investment_amount_rp">Investment amount (Rp)</span>
+              <input type="text" id="assetAmountInput" class="text-input white tabular" placeholder="e.g. 50000" inputmode="decimal" autocomplete="off" aria-label="Investment amount in Rupiah"  data-i18n-placeholder="ph_e_g_50000" /></label>
+          </div>
+          <div id="assetQtyUnitsRow" class="asset-custom-grid" hidden>
+            <label class="stress-field"><span class="micro-label" data-i18n="quantity">Quantity</span>
+              <input type="number" id="assetUnitsInput" class="split-num-input" min="0" step="any" placeholder="e.g. 0.5" inputmode="decimal" aria-label="Quantity"  data-i18n-placeholder="ph_e_g_0_5" /></label>
+            <label class="stress-field" id="assetUnitKindWrap" hidden><span class="micro-label" data-i18n="unit">Unit</span>
+              <select id="assetUnitKindSelect" class="select-input white" aria-label="Unit">
+                <option value="UNIT" data-i18n="shares">Shares</option>
+                <option value="LOT" data-i18n="lots_1_lot_100_shares">Lots (1 lot = 100 shares)</option>
+              </select></label>
+          </div>
+          <div class="card-hint" id="assetQtyHint" data-i18n="leave_empty_to_add_the_asset_without_a_position">Leave empty to add the asset without a position.</div>
+        </div>
         <div class="card-hint" id="assetResolvedHint" data-i18n="type_a_symbol_idx_tickers_get_jk_automatically">Type a symbol — IDX tickers get .JK automatically.</div>
         <button type="button" class="primary-btn emerald" id="assetAddSubmitBtn" data-i18n="add_asset">Add Asset</button>
       </div>
