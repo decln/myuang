@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B0F17" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <title>MyUang — Money Timeline</title>
+
+  <!-- Primary: Figtree | Display & tabular numerals: Space Grotesk -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    /* Pre-paint: apply the saved theme before first render so light-mode users never see a dark flash. */
+    (function () {
+      try {
+        var raw = window.localStorage.getItem('myuang_master_state_v1');
+        var t = raw && JSON.parse(raw).userSettings && JSON.parse(raw).userSettings.theme;
+        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+      } catch (e) { /* keep default */ }
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+
+    <!-- ======================================================================
+         HEADER
+         ====================================================================== -->
+    <header class="top-header">
+      <div class="header-row">
+        <div class="brand-group">
+          <div class="brand-mark" aria-hidden="true">MU</div>
+          <div class="brand-text">
+            <h1 class="brand-title" data-i18n="myuang">MyUang</h1>
+            <button type="button" class="cloud-pill" id="cloudSyncStatusPill" data-state="out" aria-label="Account: Sign In" title="Account" data-i18n-title="ti_account"><span class="cloud-dot" aria-hidden="true"></span><span id="cloudSyncPillLabel" data-i18n="sign_in">Sign In</span></button>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button type="button" class="ccy-pill" id="currencyToggleBtn" aria-label="Switch currency between IDR and USD" title="Switch currency" data-i18n-title="ti_switch_currency">
+            <span class="ccy-opt on" id="ccyOptIdr">IDR</span><span class="ccy-opt" id="ccyOptUsd">USD</span>
+          </button>
+          <button type="button" class="ccy-pill lang-pill" id="langToggleBtn" aria-label="Switch language between EN and ID" title="Switch language" data-i18n-title="ti_switch_language">
+            <span class="ccy-opt on" id="langOptEn">EN</span><span class="ccy-opt" id="langOptId">ID</span>
+          </button>
+          <button type="button" class="icon-btn" id="themeToggleBtn" aria-label="Toggle dark or light theme" title="Switch theme" data-i18n-title="ti_switch_theme">☀️</button>
+          <button type="button" class="icon-btn" id="privacyToggleBtn" aria-label="Toggle privacy mask" aria-pressed="false" title="Privacy mask" data-i18n-title="ti_privacy_mask">👁</button>
+          <button type="button" class="settings-btn" id="openSettingsBtn" aria-label="Open settings" title="Settings" data-i18n-title="ti_settings">⚙️</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+
+      <!-- ====================================================================
+           TAB 1 — TIMELINE
+           ==================================================================== -->
+      <section class="tab-panel active" id="tab-timeline" role="tabpanel" aria-label="Timeline">
+
+        <!-- Hero -->
+        <div class="card hero-card" aria-label="Balance overview">
+          <div class="hero-head">
+            <div class="seg-control" role="group" aria-label="Balance view">
+              <button type="button" class="seg-btn active" id="viewLiquidBtn" data-view="liquid" aria-pressed="true" data-i18n="liquid_cash">Liquid Cash</button>
+              <button type="button" class="seg-btn" id="viewNetWorthBtn" data-view="networth" aria-pressed="false" data-i18n="total_net_worth">Total Net Worth</button>
+            </div>
+          </div>
+
+          <div class="hero-top">
+            <div class="hero-main">
+              <span class="micro-label" id="heroLabel" data-i18n="liquid_balance">Liquid Balance</span>
+              <div class="hero-balance" id="heroBalanceDisplay">Rp 0</div>
+              <div class="status-row">
+                <button type="button" class="floor-badge" id="floorStatusBadge" title="Tap to edit Protected Floor" data-i18n-title="ti_tap_to_edit_protected_floor">
+                  🔒 Protected Floor <span id="floorAmountDisplay" class="tabular">Rp 0</span>
+                </button>
+                <span class="hero-sub tabular" id="heroSubline"></span>
+              </div>
+            </div>
+            <button type="button" class="reconcile-btn" id="openReconcileBtn" data-i18n="adjust_balance">Adjust Balance</button>
+          </div>
+
+          <div class="compass-pill" id="safeToSpendPill" role="status">
+            <span class="compass-ico" aria-hidden="true">🧭</span>
+            <div class="compass-body">
+              <span class="micro-label" data-i18n="safe_to_spend_today">Safe-to-Spend Today</span>
+              <strong class="compass-val tabular" id="safeToSpendValue">—</strong>
+            </div>
+            <span class="compass-sub" id="safeToSpendSub" data-i18n="until_payday">until payday</span>
+          </div>
+        </div>
+
+        <!-- Graph -->
+        <div class="card" aria-label="Interactive money projection">
+          <div class="graph-header">
+            <div>
+              <span class="micro-label" data-i18n="living_money_trajectory">Living Money Trajectory</span>
+              <div class="card-hint" data-i18n="scrub_the_curve_to_inspect_drag_the_pin_to_rever">Scrub the curve to inspect • drag the pin to reverse-solve</div>
+            </div>
+            <div class="horizon-group" role="group" aria-label="Projection horizon">
+              <button type="button" class="horizon-btn active" data-horizon="30">30D</button>
+              <button type="button" class="horizon-btn" data-horizon="60">60D</button>
+              <button type="button" class="horizon-btn" data-horizon="90">90D</button>
+            </div>
+          </div>
+
+          <div class="graph-callouts">
+            <div class="callout-row">
+              <button type="button" class="solver-pill" id="targetPinCalloutBtn" title="Tap to type an exact Goal Pin" data-i18n-title="ti_tap_to_type_an_exact_goal_pin">
+                <span id="targetSolverText">🎯 Goal Pin: loading…</span>
+                <span class="micro-label edit-hint" data-i18n="edit">Edit ✎</span>
+              </button>
+              <button type="button" class="pin-lock-btn locked" id="togglePinLockBtn" aria-pressed="true" title="Lock or unlock dragging the Goal Pin" data-i18n-title="ti_lock_or_unlock_dragging_the_goal_pin">
+                <span id="pinLockIcon">🔒</span>
+                <span id="pinLockLabel">Pin Locked</span>
+              </button>
+            </div>
+            <div class="breach-pill" id="breachWarningPill" style="display:none;">
+              ⚠️ <span id="breachWarningText">Floor breach in 14d</span>
+            </div>
+            <button type="button" class="portfolio-status-pill" id="timelinePortfolioStatusPill" title="Open Invest &amp; Lab" data-i18n-title="ti_open_invest_and_lab">
+              <span id="timelinePortfolioStatusText">📈 Portfolio: loading…</span>
+              <span class="micro-label edit-hint" data-i18n="lab_to">Lab →</span>
+            </button>
+          </div>
+
+          <!-- Zero-Jitter Inspector: fixed height, content swaps in place -->
+          <div class="inspector-card" id="inspectorCard">
+            <div class="inspector-idle" id="inspectorIdleHint">
+              <span class="inspector-idle-text" data-i18n="glide_across_the_curve_or_tap_a_dot_to_inspect_c">✨ Glide across the curve or tap a dot to inspect cashflow &amp; events</span>
+              <span class="micro-label" id="idlePaceBadge">—</span>
+            </div>
+            <div class="inspector-active" id="inspectorActiveContent" style="display:none;">
+              <div class="inspector-top">
+                <div>
+                  <div class="inspector-date-row">
+                    <span class="micro-label inspector-date" id="scrubDateLabel" data-i18n="date">Date</span>
+                    <span class="pinned-badge" id="pinnedBadge" style="display:none;" data-i18n="pinned_tap_to_clear">PINNED • TAP TO CLEAR</span>
+                  </div>
+                  <div class="tabular inspector-balance" id="scrubBalanceLabel">Rp 0</div>
+                </div>
+                <div class="inspector-right">
+                  <div class="tabular inspector-pace" id="scrubRateLabel">Pace: -Rp 0/day</div>
+                  <div class="tabular inspector-delta" id="scrubDeltaToday">+Rp 0 vs today</div>
+                  <div class="tabular inspector-delta" id="scrubDeltaGhost"></div>
+                </div>
+              </div>
+              <div class="inspector-events" id="scrubEventsList"></div>
+            </div>
+          </div>
+
+          <div class="svg-stage" id="chartStage">
+            <svg id="timelineSvg" viewBox="0 0 460 230" preserveAspectRatio="none" role="img" aria-label="Projected balance over time">
+              <defs>
+                <linearGradient id="emeraldAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#10B981" stop-opacity="0.28" />
+                  <stop offset="100%" stop-color="#10B981" stop-opacity="0.0" />
+                </linearGradient>
+                <linearGradient id="forecastAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#10B981" stop-opacity="0.12" />
+                  <stop offset="100%" stop-color="#10B981" stop-opacity="0.0" />
+                </linearGradient>
+                <linearGradient id="indigoAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#6366F1" stop-opacity="0.16" />
+                  <stop offset="100%" stop-color="#6366F1" stop-opacity="0.0" />
+                </linearGradient>
+                <pattern id="stressHatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                  <rect width="5" height="5" fill="#F59E0B" fill-opacity="0.16" />
+                  <line x1="0" y1="0" x2="0" y2="5" stroke="#F59E0B" stroke-width="1.6" stroke-opacity="0.7" />
+                </pattern>
+              </defs>
+
+              <g id="svgGridGroup"></g>
+
+              <!-- Net-worth view: invested band, 1-sigma cone, and total curve -->
+              <path id="investedBandPath" fill="url(#indigoAreaGrad)" style="display:none;" />
+              <polygon id="coneAreaPath" points="" fill="rgba(99,102,241,0.14)" stroke="rgba(99,102,241,0.38)" stroke-width="0.8" style="display:none;" />
+              <path id="netWorthCurvePath" fill="none" stroke="#6366F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:none;" />
+
+              <polygon id="stressDeltaArea" points="" fill="url(#stressHatch)" stroke="none" style="display:none;" />
+              <path id="baselineCurvePath" fill="none" stroke="#94A3B8" stroke-width="2" stroke-dasharray="2 3" opacity="0.9" style="display:none;" />
+              <path id="stressCurvePath" fill="none" stroke="#F59E0B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:none;" />
+
+              <path id="ghostCurvePath" fill="none" stroke="#94A3B8" stroke-width="2" stroke-dasharray="4 4" opacity="0.65" />
+
+              <line id="floorLine" x1="54" x2="444" y1="160" y2="160" stroke="#F43F5E" stroke-width="1.5" stroke-dasharray="5 5" opacity="0.8" />
+              <text id="floorLineLabel" x="58" y="154" fill="#F43F5E" font-family="Space Grotesk, sans-serif" font-size="10" font-weight="700" data-i18n="protected_floor">PROTECTED FLOOR</text>
+
+              <path id="pastAreaPath" fill="url(#emeraldAreaGrad)" />
+              <path id="pastCurvePath" fill="none" stroke="#10B981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+              <path id="futureAreaPath" fill="url(#forecastAreaGrad)" />
+              <path id="futureCurvePath" fill="none" stroke="#10B981" stroke-width="2.75" stroke-dasharray="5 5" stroke-linecap="round" />
+
+              <line id="todayLine" x1="150" x2="150" y1="16" y2="198" stroke="#CBD5E1" stroke-width="1.2" stroke-dasharray="2 3" />
+              <circle id="todayDot" cx="150" cy="100" r="5" fill="#10B981" stroke="#FFFFFF" stroke-width="2.5" />
+
+              <g id="stressMarkerGroup" style="display:none; pointer-events:none;">
+                <line id="stressDropLine" x1="0" x2="0" y1="0" y2="0" stroke="#F59E0B" stroke-width="1.4" stroke-dasharray="3 3" />
+                <circle id="stressPeakDot" cx="0" cy="0" r="5.5" fill="#F59E0B" stroke="#FFFFFF" stroke-width="2" />
+                <rect id="stressBadgeRect" x="0" y="0" width="80" height="16" rx="8" fill="#F59E0B" />
+                <text id="stressBadgeText" x="0" y="0" text-anchor="middle" fill="#0F172A" font-family="Space Grotesk, sans-serif" font-size="9" font-weight="700"></text>
+                <text id="stressDropLabel" x="0" y="0" text-anchor="middle" fill="#F59E0B" font-family="Space Grotesk, sans-serif" font-size="9.5" font-weight="700"></text>
+              </g>
+              <g id="svgMarkersGroup"></g>
+              <g id="svgXAxisGroup"></g>
+
+              <g id="scrubGroup" style="display:none; pointer-events:none;">
+                <line id="scrubCrosshair" x1="200" x2="200" y1="16" y2="198" stroke="#0F172A" stroke-width="1.25" stroke-dasharray="3 3" />
+                <circle id="scrubHalo" cx="200" cy="90" r="11" fill="#0F172A" opacity="0.14" />
+                <circle id="scrubDot" cx="200" cy="90" r="5.5" fill="#0F172A" stroke="#FFFFFF" stroke-width="2" />
+              </g>
+
+              <g id="targetPinGroup" style="cursor: grab;">
+                <circle id="targetPinHalo" cx="380" cy="60" r="14" fill="#10B981" opacity="0.18" />
+                <circle id="targetPinKnob" cx="380" cy="60" r="7" fill="#0F172A" stroke="#FFFFFF" stroke-width="2.5" />
+                <text id="targetPinLockBadge" x="380" y="45" text-anchor="middle" font-size="10" style="pointer-events:none;">🔒</text>
+              </g>
+            </svg>
+          </div>
+
+          <div class="dot-legend-row">
+            <div class="dot-legend-items">
+              <span class="legend-item"><span class="legend-dot" style="background:#10B981"></span>Income</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#F59E0B"></span>Wishlist</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#6366F1"></span>Recurring</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#F43F5E"></span>Cashout / Breach</span>
+            </div>
+            <span class="micro-label" id="endBalancePreview">Day +30: —</span>
+          </div>
+
+          <div class="sim-controls">
+            <div class="stress-row">
+              <div class="stress-top">
+                <span data-i18n="stress_test">Stress Test</span>
+                <span class="tabular stress-val" id="stressPctLabel">0% (Baseline)</span>
+              </div>
+              <div class="stress-grid">
+                <label class="stress-field"><span class="micro-label" data-i18n="target">Target</span>
+                  <select id="stressTargetSelect" class="select-input white" aria-label="Stress test target"><option value="all" data-i18n="all_subscriptions">All Subscriptions</option></select></label>
+                <label class="stress-field"><span class="micro-label" data-i18n="change_pct">Change %</span>
+                  <input type="number" id="stressSlider" step="any" min="-100" value="0" class="split-num-input" inputmode="decimal" aria-label="Subscription stress percent (negative to decrease, no upper limit)" /></label>
+                <label class="stress-field"><span class="micro-label" data-i18n="start_date">Start date</span>
+                  <input type="date" id="stressStartInput" class="text-input white" aria-label="Stress start date" /></label>
+                <label class="stress-field"><span class="micro-label" data-i18n="end_date_optional">End date (optional)</span>
+                  <input type="date" id="stressEndInput" class="text-input white" aria-label="Stress end date (empty = permanent)" /></label>
+              </div>
+              <button type="button" class="pill-btn small" id="stressClearBtn" data-i18n="reset_stress">Reset stress</button>
+            </div>
+            <div class="sim-toggle-row">
+              <button type="button" class="ghost-btn" id="ghostToggleBtn" aria-pressed="false" data-i18n="prior_month_baseline">👻 Prior Month Baseline</button>
+              <span class="sim-count" id="eventCountSummary">0 scheduled events</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Logger -->
+        <div class="card" aria-label="Quick logger">
+          <div class="logger-top">
+            <div class="seg-control" role="group" aria-label="Entry type">
+              <button type="button" class="seg-btn active" id="typeExpenseBtn" aria-pressed="true" data-i18n="expense">Expense</button>
+              <button type="button" class="seg-btn" id="typeIncomeBtn" aria-pressed="false" data-i18n="income">Income</button>
+            </div>
+            <button type="button" class="date-pill-btn" id="quickDatePillBtn" aria-expanded="false">Today ▾</button>
+          </div>
+
+          <div class="date-picker-drawer" id="datePickerDrawer">
+            <button type="button" class="math-chip" data-day-offset="0" data-i18n="today">Today</button>
+            <button type="button" class="math-chip" data-day-offset="-1" data-i18n="yesterday">Yesterday</button>
+            <button type="button" class="math-chip" data-day-offset="-2" data-i18n="2d_ago">2d ago</button>
+            <input type="date" id="customTxDateInput" class="text-input compact-input" aria-label="Custom date" />
+          </div>
+
+          <div class="amount-box">
+            <div class="amount-input-row">
+              <span class="currency-prefix" id="loggerCurrencyPrefix">Rp</span>
+              <input type="text" id="loggerAmountInput" class="amount-input" inputmode="text" placeholder="25rb + 12rb" autocomplete="off" aria-label="Amount, supports math like 25rb + 12rb"  data-i18n-placeholder="ph_25rb_plus_12rb" />
+              <span class="eval-preview" id="amountEvalBadge" style="display:none;">= Rp 0</span>
+            </div>
+            <div class="math-helper-bar">
+              <button type="button" class="math-chip" data-insert=" + ">+</button>
+              <button type="button" class="math-chip" data-insert=" - ">−</button>
+              <button type="button" class="math-chip" data-insert="rb" data-i18n="rb">rb</button>
+              <button type="button" class="math-chip" data-insert="jt" data-i18n="jt">jt</button>
+              <button type="button" class="math-chip" data-insert="000">000</button>
+              <button type="button" class="math-chip" id="clearAmountChip" data-i18n="clear">Clear</button>
+            </div>
+          </div>
+
+          <div class="meta-input-row">
+            <input type="text" id="loggerTitleInput" class="text-input" placeholder="What was this for?" aria-label="Title"  data-i18n-placeholder="ph_what_was_this_for_q" />
+            <select id="loggerCategorySelect" class="select-input" aria-label="Category">
+              <option value="Wants" data-i18n="wants">Wants</option>
+              <option value="Needs" data-i18n="needs">Needs</option>
+            </select>
+          </div>
+
+          <div class="habit-chips" id="habitChipsRow">
+            <button type="button" class="habit-chip" data-title="Daily Matcha" data-amt="28000" data-cat="Wants" data-type="expense">🍵 Matcha 28rb</button>
+            <button type="button" class="habit-chip" data-title="Lunch &amp; Coffee" data-amt="45000" data-cat="Needs" data-type="expense">🍱 Lunch 45rb</button>
+            <button type="button" class="habit-chip" data-title="Commute / Ride" data-amt="22000" data-cat="Needs" data-type="expense">🛵 Ride 22rb</button>
+            <span id="customHabitChips" class="habit-chips-custom"></span>
+            <button type="button" class="habit-chip add-habit" id="addHabitChipBtn" title="Save current entry as a habit chip" data-i18n="plus_habit" data-i18n-title="ti_save_current_entry_as_a_habit_chip">+ Habit</button>
+          </div>
+
+          <div class="work-weigher" id="workWeigherBar">
+            <span>⏱ Work-Hour Cost: <strong class="tabular" id="workHoursVal">0.0 hrs</strong></span>
+            <span class="tabular" id="goalShiftPreview">Goal impact: 0d</span>
+          </div>
+
+          <button type="button" class="primary-btn" id="commitLogBtn">Log Expense &amp; Bend Timeline</button>
+        </div>
+
+        <!-- No-Spend Rhythm -->
+        <div class="card" aria-label="7-day no-spend rhythm">
+          <div class="rhythm-head">
+            <div>
+              <span class="micro-label" data-i18n="7_day_no_spend_rhythm">7-Day No-Spend Rhythm</span>
+              <div class="card-hint" id="rhythmSummary">0 of 7 days spend-free</div>
+            </div>
+            <button type="button" class="nospend-btn" id="claimNoSpendBtn">✨ Claim No-Spend Day</button>
+          </div>
+          <div class="rhythm-strip" id="rhythmStrip" role="list">
+            <button type="button" class="rhythm-day" role="listitem" data-idx="0" aria-label="Monday"><span class="rhythm-letter">M</span><span class="rhythm-dot"></span></button>
+            <button type="button" class="rhythm-day" role="listitem" data-idx="1" aria-label="Tuesday"><span class="rhythm-letter">T</span><span class="rhythm-dot"></span></button>
+            <button type="button" class="rhythm-day" role="listitem" data-idx="2" aria-label="Wednesday"><span class="rhythm-letter">W</span><span class="rhythm-dot"></span></button>
+            <button type="button" class="rhythm-day" role="listitem" data-idx="3" aria-label="Thursday"><span class="rhythm-letter">T</span><span class="rhythm-dot"></span></button>
+            <button type="button" class="rhythm-day" role="listitem" data-idx="4" aria-label="Friday"><span class="rhythm-letter">F</span><span class="rhythm-dot"></span></button>
+            <button type="button" class="rhythm-day" role="listitem" data-idx="5" aria-label="Saturday"><span class="rhythm-letter">S</span><span class="rhythm-dot"></span></button>
+            <button type="button" class="rhythm-day" role="listitem" data-idx="6" aria-label="Sunday"><span class="rhythm-letter">S</span><span class="rhythm-dot"></span></button>
+          </div>
+        </div>
+
+        <!-- Recent Activity -->
+        <div class="card" aria-label="Recent activity">
+          <div class="filter-row">
+            <span class="micro-label" data-i18n="recent_activity">Recent Activity</span>
+            <div class="filter-pills" id="activityFilterPills">
+              <button type="button" class="filter-pill active" data-filter="All" data-i18n="all">All</button>
+              <button type="button" class="filter-pill" data-filter="Needs" data-i18n="needs">Needs</button>
+              <button type="button" class="filter-pill" data-filter="Wants" data-i18n="wants">Wants</button>
+              <button type="button" class="filter-pill" data-filter="Income" data-i18n="income">Income</button>
+            </div>
+          </div>
+          <div class="list-stack" id="activityListContainer"></div>
+        </div>
+
+        <!-- Insights -->
+        <section aria-label="Cashflow insights">
+          <button type="button" class="insights-toggle" id="toggleInsightsBtn" aria-expanded="false">
+            <span data-i18n="cashflow_insights_and_burn_telemetry">📊 Cashflow Insights &amp; Burn Telemetry</span>
+            <span id="insightsChevron">▾</span>
+          </button>
+          <div class="insights-grid" id="insightsGrid">
+            <div class="metric-card"><div class="micro-label" data-i18n="avg_daily_burn">Avg Daily Burn</div><div class="metric-val" id="teleDailyBurn">—</div></div>
+            <div class="metric-card"><div class="micro-label" data-i18n="90_day_habit_cost">90-Day Habit Cost</div><div class="metric-val" id="teleHabitCost">—</div></div>
+            <div class="metric-card"><div class="micro-label" data-i18n="split_drift">Split Drift</div><div class="metric-val" id="teleSplitDrift">—</div></div>
+            <div class="metric-card"><div class="micro-label" data-i18n="emergency_runway">Emergency Runway</div><div class="metric-val" id="teleRunway">—</div></div>
+            <div class="metric-card"><div class="micro-label" data-i18n="impulse_share">Impulse Share</div><div class="metric-val" id="teleImpulse">—</div></div>
+            <div class="metric-card"><div class="micro-label" data-i18n="calendar_daily_loss">Calendar Daily Loss</div><div class="metric-val" id="teleCalendarLoss">—</div></div>
+          </div>
+        </section>
+      </section>
+
+      <!-- ====================================================================
+           TAB 2 — INVEST & LAB
+           ==================================================================== -->
+      <section class="tab-panel" id="tab-invest" role="tabpanel" aria-label="Invest and Lab" hidden>
+
+        <div class="card portfolio-hero" id="portfolioHeroCard" aria-label="Portfolio summary">
+          <div class="card-title-row">
+            <span class="micro-label" data-i18n="total_portfolio_value">Total Portfolio Value</span>
+            <div class="title-actions">
+              <button type="button" class="pill-btn small guide-btn" id="investGuideBtn" title="Replay the Invest &amp; Lab guided tour" aria-label="Open Invest and Lab guide" data-i18n="q_guide" data-i18n-title="ti_replay_the_invest_and_lab_guided_tour">? Guide</button>
+              <button type="button" class="pill-btn small" id="refreshQuotesBtn" title="Fetch live market prices" data-i18n="refresh_refresh_quotes" data-i18n-title="ti_fetch_live_market_prices">↻ Refresh Quotes</button>
+            </div>
+          </div>
+          <div class="hero-balance" id="pfTotalValue">Rp 0</div>
+          <div class="pf-stats">
+            <div class="pf-stat">
+              <span class="micro-label" data-i18n="unrealized_p_and_l">Unrealized P&amp;L</span>
+              <strong class="tabular pf-stat-val" id="pfUnrealized">—</strong>
+              <span class="tabular pf-stat-sub" id="pfUnrealizedPct"></span>
+            </div>
+            <div class="pf-stat">
+              <span class="micro-label" data-i18n="realized_p_and_l">Realized P&amp;L</span>
+              <strong class="tabular pf-stat-val" id="pfRealized">—</strong>
+              <span class="tabular pf-stat-sub" id="pfCostBasis"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" aria-label="Trade logger">
+          <div class="logger-top">
+            <div class="seg-control" role="group" aria-label="Trade side">
+              <button type="button" class="seg-btn active" id="tradeBuyBtn" aria-pressed="true" data-i18n="buy">Buy</button>
+              <button type="button" class="seg-btn" id="tradeSellBtn" aria-pressed="false" data-i18n="sell">Sell</button>
+            </div>
+            <input type="date" id="tradeDateInput" class="text-input compact-input" aria-label="Trade date" />
+          </div>
+          <div class="amount-box">
+            <div class="amount-input-row">
+              <input type="text" id="tradeInput" class="amount-input trade-input" placeholder="5 lot BBCA.JK @ 9850  or  0.05 BTC" autocomplete="off" autocapitalize="characters" aria-label="Trade, e.g. 5 lot BBCA.JK @ 9850 or 0.05 BTC"  data-i18n-placeholder="ph_5_lot_bbca_jk_9850_or_0_05_btc" />
+            </div>
+            <div class="trade-preview" id="tradePreview">Type a trade — price is optional (uses the latest cached price).</div>
+          </div>
+          <div class="habit-chips" id="tradeTickerChips">
+            <button type="button" class="habit-chip" data-ticker="BBCA.JK">BBCA.JK</button>
+            <button type="button" class="habit-chip" data-ticker="NVDA">NVDA</button>
+            <button type="button" class="habit-chip" data-ticker="BTC">BTC</button>
+          </div>
+          <div class="meta-input-row">
+            <input type="text" id="tradeFeeInput" class="text-input tabular" placeholder="Fee (optional) e.g. 8.5rb" aria-label="Trade fee"  data-i18n-placeholder="ph_fee_optional_e_g_8_5rb" />
+          </div>
+          <label class="check-row trade-cash-row">
+            <input type="checkbox" id="tradeCashCheck" checked />
+            <span data-i18n="also_adjust_liquid_cash_deduct_buys_add_sell_pro">Also adjust Liquid Cash (deduct buys / add sell proceeds)</span>
+          </label>
+          <button type="button" class="primary-btn emerald" id="tradeCommitBtn">Log Buy</button>
+        </div>
+
+        <div class="card invest-empty-card" id="investEmptyCard" style="display:none;" aria-label="No assets yet">
+          <div class="empty-state" id="investEmptyText" data-i18n="add_your_first_asset_to_unlock_the_technical_ter">Add your first asset to unlock the technical terminal, return race and forecasts.</div>
+          <button type="button" class="primary-btn emerald" id="investEmptyAddBtn" data-i18n="plus_add_asset">+ Add Asset</button>
+        </div>
+
+        <div class="card" id="techTerminalCard" aria-label="Asset technical terminal">
+          <div class="card-title-row">
+            <div>
+              <span class="micro-label" data-i18n="asset_technical_terminal">Asset Technical Terminal</span>
+              <div class="card-hint" data-i18n="price_ema_7_21_avg_cost_and_90d_forecast_plus_tu">Price, EMA 7/21, Avg Cost &amp; 90D Forecast + Turbulence Gate</div>
+            </div>
+            <span class="signal-badge hold" id="techRegimeBadge">HOLD</span>
+          </div>
+          <div class="tech-pill-row">
+            <div class="tech-pills" id="techTickerPills" role="group" aria-label="Select asset"></div>
+            <div class="tech-pills" id="techTimeframePills" role="group" aria-label="Select timeframe">
+              <button type="button" class="pill-btn small" data-tf="22">1M</button>
+              <button type="button" class="pill-btn small active" data-tf="66">3M</button>
+              <button type="button" class="pill-btn small" data-tf="132">6M</button>
+              <button type="button" class="pill-btn small" data-tf="250">1Y</button>
+            </div>
+          </div>
+          <div class="tech-legend">
+            <div class="tech-legend-items">
+              <span class="legend-item"><span class="legend-dot" style="background:#38BDF8"></span>EMA 7</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#F59E0B"></span>EMA 21</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#10B981"></span>Avg Cost / 90D Cone</span>
+            </div>
+            <span class="tabular" id="techEmaSpread">—</span>
+          </div>
+          <div class="tech-readout" id="techReadoutBar">
+            <div class="tech-readout-cell"><span class="micro-label" data-i18n="price">Price</span><strong class="tabular" id="techReadPrice">—</strong></div>
+            <div class="tech-readout-cell"><span class="micro-label" data-i18n="vs_avg_buy">vs Avg Buy</span><strong class="tabular" id="techReadVsCost">—</strong></div>
+            <div class="tech-readout-cell"><span class="micro-label" data-i18n="ema_7_21">EMA 7/21</span><strong class="tabular" id="techReadEma">—</strong></div>
+            <div class="tech-readout-cell"><span class="micro-label" data-i18n="30d_forecast">30D Forecast</span><strong class="tabular" id="techReadForecast">—</strong></div>
+          </div>
+          <div class="tech-svg-wrap" id="techPriceStage">
+            <svg id="techPriceSvg" viewBox="0 0 380 180" role="img" aria-label="Asset price, EMAs and 90-day forecast"></svg>
+          </div>
+          <div class="tech-subpane-head">
+            <span class="micro-label" data-i18n="20d_rolling_volatility_vs_turbulence_gate">20D Rolling Volatility vs Turbulence Gate</span>
+            <span class="tabular micro-label" id="techVolStatus">—</span>
+          </div>
+          <div class="tech-svg-wrap" id="techVolStage">
+            <svg id="techVolSvg" viewBox="0 0 380 76" role="img" aria-label="Volatility and turbulence threshold"></svg>
+          </div>
+        </div>
+
+        <div class="card" id="relativeRaceCard" aria-label="Normalized relative return comparison">
+          <div class="card-title-row">
+            <div>
+              <span class="micro-label" data-i18n="relative_return_race">Relative Return Race</span>
+              <div class="card-hint" data-i18n="rebased_to_0_0_pct_at_start_of_window">Rebased to 0.0% at start of window</div>
+            </div>
+            <div class="tech-pills" id="raceTimeframePills" role="group" aria-label="Relative return timeframe">
+              <button type="button" class="pill-btn small" data-rtf="22">1M</button>
+              <button type="button" class="pill-btn small active" data-rtf="66">3M</button>
+              <button type="button" class="pill-btn small" data-rtf="132">6M</button>
+              <button type="button" class="pill-btn small" data-rtf="250">1Y</button>
+            </div>
+          </div>
+          <div class="race-chips" id="raceLegendChips"></div>
+          <div class="card-hint tabular" id="raceReadout" style="margin-bottom:6px;">Hover or tap chart to compare returns</div>
+          <div class="tech-svg-wrap" id="raceStage">
+            <svg id="relativeRaceSvg" viewBox="0 0 380 165" role="img" aria-label="Normalized multi-asset relative returns"></svg>
+          </div>
+        </div>
+
+        <div class="card" id="modelWorkbenchCard" aria-label="Model workbench">
+          <div class="card-title-row">
+            <div>
+              <span class="micro-label" data-i18n="model_workbench">Model Workbench</span>
+              <div class="card-hint" id="workbenchHint" data-i18n="tune_the_damped_trend_forecast_changes_re_run_ev">Tune the damped-trend forecast. Changes re-run every ticker.</div>
+            </div>
+            <button type="button" class="pill-btn small" id="resetModelBtn" data-i18n="reset">Reset</button>
+          </div>
+
+          <div class="model-presets" id="modelPresetPills" role="group" aria-label="Model presets">
+            <button type="button" class="pill-btn small" data-preset="conservative" data-i18n="conservative">Conservative</button>
+            <button type="button" class="pill-btn small active" data-preset="balanced" data-i18n="balanced">Balanced</button>
+            <button type="button" class="pill-btn small" data-preset="momentum" data-i18n="momentum">Momentum</button>
+          </div>
+
+          <div class="model-row">
+            <div class="model-row-top">
+              <span class="model-name">Trend Responsiveness
+                <button type="button" class="info-btn" data-info-key="responsiveness" data-info-title="Trend Responsiveness" data-info-body="How quickly the model reacts to new price moves. Higher values chase recent trends faster but get noisier; lower values give a smoother, slower read." aria-label="Explain Trend Responsiveness" aria-haspopup="dialog" aria-expanded="false" aria-controls="infoPopover">i</button>
+              </span>
+              <span class="tabular model-val" id="valResponsiveness">0.18</span>
+            </div>
+            <input type="range" class="studio-slider savings" id="sliderResponsiveness" min="0.10" max="0.30" step="0.01" value="0.18" aria-label="Trend Responsiveness" />
+          </div>
+
+          <div class="model-row">
+            <div class="model-row-top">
+              <span class="model-name">Forecast Horizon Bias
+                <button type="button" class="info-btn" data-info-key="horizonBias" data-info-title="Forecast Horizon Bias" data-info-body="How long a detected trend is assumed to keep going. Higher values let a trend carry further into the 90-day cone; lower values fade it toward flat sooner." aria-label="Explain Forecast Horizon Bias" aria-haspopup="dialog" aria-expanded="false" aria-controls="infoPopover">i</button>
+              </span>
+              <span class="tabular model-val" id="valHorizonBias">0.90</span>
+            </div>
+            <input type="range" class="studio-slider savings" id="sliderHorizonBias" min="0.82" max="0.96" step="0.01" value="0.90" aria-label="Forecast Horizon Bias" />
+          </div>
+
+          <div class="model-row">
+            <div class="model-row-top">
+              <span class="model-name">Turbulence Filter
+                <button type="button" class="info-btn" data-info-key="turbulenceFilter" data-info-title="Turbulence Filter" data-info-body="How much recent volatility the model tolerates before it refuses to call a trend and falls back to HOLD. Higher values keep signals alive in choppy markets; lower values sit out sooner." aria-label="Explain Turbulence Filter" aria-haspopup="dialog" aria-expanded="false" aria-controls="infoPopover">i</button>
+              </span>
+              <span class="tabular model-val" id="valTurbulence">1.75</span>
+            </div>
+            <input type="range" class="studio-slider savings" id="sliderTurbulence" min="1.35" max="2.10" step="0.05" value="1.75" aria-label="Turbulence Filter" />
+          </div>
+        </div>
+
+        <div class="card" id="backtestCard" aria-label="Walk-forward track record">
+          <span class="micro-label" data-i18n="30_day_walk_forward_track_record">30-Day Walk-Forward Track Record</span>
+          <div class="card-hint" data-i18n="past_forecasts_scored_against_what_actually_happ">Past forecasts scored against what actually happened.</div>
+          <div class="pf-stats backtest-stats">
+            <div class="pf-stat">
+              <span class="micro-label" data-i18n="hit_rate">Hit Rate</span>
+              <strong class="tabular pf-stat-val" id="btHitRate">—</strong>
+            </div>
+            <div class="pf-stat">
+              <span class="micro-label" data-i18n="avg_error">Avg Error</span>
+              <strong class="tabular pf-stat-val" id="btAvgError">—</strong>
+            </div>
+          </div>
+          <div class="list-stack" id="backtestList"></div>
+        </div>
+
+        <div id="holdingsSection" aria-label="Holdings">
+          <div class="section-head">
+            <span class="micro-label" data-i18n="multi_asset_holdings">Multi-Asset Holdings</span>
+            <div class="title-actions">
+              <span class="micro-label" id="holdingsCount">0 assets</span>
+              <button type="button" class="pill-btn small" id="addAssetBtn" data-i18n="plus_add_asset">+ Add Asset</button>
+            </div>
+          </div>
+          <div class="card alloc-bar-card" id="allocationDriftBar" style="display:none;" aria-label="Target vs actual allocation"></div>
+          <div class="list-stack" id="holdingsContainer"></div>
+          <div class="empty-state" id="holdingsEmpty" style="display:none;" data-i18n="no_holdings_yet_log_your_first_buy_above">No holdings yet — log your first buy above.</div>
+        </div>
+
+        <!-- Blueprint app.js clones for each holding row -->
+        <template id="holdingTemplate">
+          <article class="card holding-card" data-ticker="">
+            <div class="holding-top">
+              <div>
+                <div class="holding-ticker"><span data-field="ticker"></span><button type="button" class="info-btn" data-field="diagBtn" data-info-title="Diagnostics" data-info-body="" aria-label="Explain model diagnostics" aria-haspopup="dialog" aria-expanded="false" aria-controls="infoPopover">i</button></div>
+                <div class="holding-meta" data-field="meta"></div>
+              </div>
+              <div class="holding-right">
+                <button type="button" class="icon-btn small holding-remove" data-field="removeBtn" aria-label="Remove asset" title="Remove asset" data-i18n-title="ti_remove_asset">✕</button>
+                <div class="tabular holding-value" data-field="value"></div>
+                <span class="signal-badge hold" data-field="signal">HOLD</span>
+              </div>
+            </div>
+            <div class="holding-spark-row">
+              <span class="micro-label" data-field="sparkLabel" data-i18n="30d_plus_30d_cone">30D + 30D Cone</span>
+              <svg class="holding-spark" data-field="sparkline" viewBox="0 0 128 30" aria-hidden="true"></svg>
+            </div>
+            <div class="holding-grid">
+              <div><span class="micro-label" data-i18n="dca_avg_cost">DCA Avg Cost</span><div class="tabular holding-num" data-field="avgCost">—</div></div>
+              <div><span class="micro-label" data-i18n="unrealized">Unrealized</span><div class="tabular holding-num" data-field="pnl">—</div></div>
+              <div><span class="micro-label" data-i18n="realized">Realized</span><div class="tabular holding-num" data-field="realized">—</div></div>
+            </div>
+            <div class="drift-block">
+              <div class="drift-top">
+                <span class="micro-label" data-i18n="weight_vs_target">Weight vs Target</span>
+                <span class="tabular drift-text" data-field="drift">—</span>
+              </div>
+              <div class="drift-track"><div class="drift-actual" data-field="driftActual"></div><div class="drift-target" data-field="driftTarget"></div></div>
+              <div class="drift-edit">
+                <label class="micro-label" data-field="targetLabel" data-i18n="target_pct">Target %</label>
+                <input type="number" class="split-num-input target-input" min="0" max="100" step="0.5" data-field="targetInput" aria-label="Target weight percent" />
+              </div>
+            </div>
+            <div class="holding-switch-row">
+              <span class="switch-label" data-i18n="include_in_timeline">Include in Timeline</span>
+              <button type="button" class="switch-toggle on" role="switch" aria-checked="true" data-field="includeSwitch" aria-label="Include in Timeline"><span class="switch-knob"></span></button>
+            </div>
+          </article>
+        </template>
+      </section>
+
+      <!-- ====================================================================
+           TAB 3 — PLAN & VAULTS
+           ==================================================================== -->
+      <section class="tab-panel" id="tab-plan" role="tabpanel" aria-label="Plan and Vaults" hidden>
+
+        <!-- Controlled Daily Spending -->
+        <div class="card" aria-label="Controlled daily spending">
+          <div class="card-title-row">
+            <div>
+              <span class="micro-label" data-i18n="controlled_daily_spending">Controlled Daily Spending</span>
+              <div class="card-hint" id="capReadout" data-i18n="auto_pace_from_your_last_30_days">Auto pace from your last 30 days</div>
+            </div>
+            <div class="seg-control" role="group" aria-label="Daily spending mode">
+              <button type="button" class="seg-btn active" id="capAutoBtn" aria-pressed="true" data-i18n="auto">Auto</button>
+              <button type="button" class="seg-btn" id="capCustomBtn" aria-pressed="false" data-i18n="custom_cap">Custom Cap</button>
+            </div>
+          </div>
+
+          <div class="cap-custom" id="capCustomRow" style="display:none;">
+            <span class="currency-prefix" id="capCurrencyPrefix">Rp</span>
+            <input type="text" id="capCustomInput" class="text-input tabular" placeholder="e.g. 85rb per day" autocomplete="off" aria-label="Custom daily cap"  data-i18n-placeholder="ph_e_g_85rb_per_day" />
+          </div>
+
+          <div class="quota-block">
+            <div class="stress-top">
+              <span data-i18n="weekly_no_spend_quota">Weekly No-Spend Quota</span>
+              <span class="tabular stress-val" id="quotaLabel">0 days / week</span>
+            </div>
+            <div class="quota-chips" id="quotaChips" role="group" aria-label="No-spend days per week">
+              <button type="button" class="quota-chip active" data-quota="0">0</button>
+              <button type="button" class="quota-chip" data-quota="1">1</button>
+              <button type="button" class="quota-chip" data-quota="2">2</button>
+              <button type="button" class="quota-chip" data-quota="3">3</button>
+              <button type="button" class="quota-chip" data-quota="4">4</button>
+              <button type="button" class="quota-chip" data-quota="5">5</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Directed Capital Split Studio -->
+        <div class="card" aria-label="Directed capital split studio">
+          <div class="split-header">
+            <span class="micro-label" data-i18n="directed_capital_split_studio">Directed Capital Split Studio</span>
+          </div>
+
+          <div class="split-bar-track" id="splitBarTrack">
+            <div class="split-seg-needs" id="segNeeds" style="width: 50%;"></div>
+            <div class="split-seg-wants" id="segWants" style="width: 30%;"></div>
+            <div class="split-seg-savings" id="segSavings" style="width: 20%;"></div>
+          </div>
+          <div class="split-legend">
+            <span class="legend-item"><span class="legend-dot" style="background:#0F172A"></span>Needs <span class="tabular" id="lblNeedsPct">50%</span></span>
+            <span class="legend-item"><span class="legend-dot" style="background:#F59E0B"></span>Wants <span class="tabular" id="lblWantsPct">30%</span></span>
+            <span class="legend-item"><span class="legend-dot" style="background:#10B981"></span>Savings <span class="tabular" id="lblSavingsPct">20%</span></span>
+          </div>
+
+          <div class="split-studio open" id="splitStudioDrawer">
+            <div class="split-row">
+              <div class="split-row-top">
+                <label for="inputNeedsPct" class="split-label" data-i18n="needs_essentials">Needs (Essentials)</label>
+                <div class="split-num-wrap">
+                  <input type="number" step="0.01" min="0" max="100" class="split-num-input" id="inputNeedsPct" value="50.00" inputmode="decimal" />
+                  <span class="tabular split-pct">%</span>
+                </div>
+              </div>
+              <input type="range" step="0.25" min="0" max="100" class="studio-slider" id="sliderNeedsPct" value="50" aria-label="Needs percent" />
+            </div>
+            <div class="split-row">
+              <div class="split-row-top">
+                <label for="inputWantsPct" class="split-label" data-i18n="wants_lifestyle">Wants (Lifestyle)</label>
+                <div class="split-num-wrap">
+                  <input type="number" step="0.01" min="0" max="100" class="split-num-input" id="inputWantsPct" value="30.00" inputmode="decimal" />
+                  <span class="tabular split-pct">%</span>
+                </div>
+              </div>
+              <input type="range" step="0.25" min="0" max="100" class="studio-slider wants" id="sliderWantsPct" value="30" aria-label="Wants percent" />
+            </div>
+            <div class="split-row">
+              <div class="split-row-top">
+                <label for="inputSavingsPct" class="split-label" data-i18n="savings_and_future">Savings &amp; Future</label>
+                <div class="split-num-wrap">
+                  <input type="number" step="0.01" min="0" max="100" class="split-num-input" id="inputSavingsPct" value="20.00" inputmode="decimal" />
+                  <span class="tabular split-pct">%</span>
+                </div>
+              </div>
+              <input type="range" step="0.25" min="0" max="100" class="studio-slider savings" id="sliderSavingsPct" value="20" aria-label="Savings percent" />
+            </div>
+
+            <div class="split-guard-banner ok" id="splitGuardBanner" role="status">
+              <span id="splitGuardText">🔒 100.00% • Balanced</span>
+              <button type="button" class="pill-btn small" id="adaptSplitBtn" title="Proportionally rescale the three buckets to total 100%" data-i18n="adapt" data-i18n-title="ti_proportionally_rescale_the_three_buckets_to_tota">Adapt</button>
+              <button type="button" class="pill-btn small" id="autoBalanceSplitBtn" data-i18n="auto_balance">Auto-Balance</button>
+            </div>
+
+            <div class="budget-pills" id="budgetRemainingPills">
+              <div class="budget-mini-card"><div class="micro-label" data-i18n="needs_left">Needs Left</div><div class="tabular budget-val" id="remNeedsVal">—</div></div>
+              <div class="budget-mini-card"><div class="micro-label" data-i18n="wants_left">Wants Left</div><div class="tabular budget-val" id="remWantsVal">—</div></div>
+              <div class="budget-mini-card"><div class="micro-label" data-i18n="savings_goal">Savings Goal</div><div class="tabular budget-val" id="remSavingsVal">—</div></div>
+            </div>
+
+            <div class="split-studio-actions">
+              <button type="button" class="primary-btn emerald" id="applySplitBtn">Apply Split (100.00%)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Wishlist Simulator -->
+        <div class="card" aria-label="Wishlist simulator">
+          <div class="card-title-row">
+            <div>
+              <span class="micro-label" data-i18n="custom_dated_wishlist_simulator">Custom-Dated Wishlist Simulator</span>
+              <div class="card-hint" data-i18n="enabled_items_bend_the_timeline_on_their_date">Enabled items bend the timeline on their date.</div>
+            </div>
+            <span class="count-badge tabular" id="wishCountBadge">0</span>
+          </div>
+          <div class="wish-form">
+            <div class="meta-input-row">
+              <input type="text" id="wishNameInput" class="text-input white" placeholder="Planned item (e.g. ANC Headphones)" aria-label="Wishlist item"  data-i18n-placeholder="ph_planned_item_e_g_anc_headphones" />
+              <input type="text" id="wishCostInput" class="text-input white tabular cost-input" placeholder="e.g. 1.5jt" aria-label="Estimated cost"  data-i18n-placeholder="ph_e_g_1_5jt" />
+            </div>
+            <div class="wish-timing-grid">
+              <div class="split-num-wrap days-wrap">
+                <span class="days-label" data-i18n="in_days">In days</span>
+                <input type="number" id="wishDaysInput" min="1" max="365" value="14" class="split-num-input" aria-label="Days from today" />
+              </div>
+              <input type="date" id="wishDateInput" class="text-input white compact-input" aria-label="Target date" />
+            </div>
+            <button type="button" class="primary-btn" id="addWishBtn" data-i18n="plus_add_to_timeline_simulation">+ Add to Timeline Simulation</button>
+          </div>
+          <div class="list-stack" id="wishlistContainer"></div>
+        </div>
+
+        <!-- Payday, Recurring Bills & Subscriptions -->
+        <div class="card" aria-label="Payday and recurring">
+          <span class="micro-label" data-i18n="payday">Payday</span>
+          <div class="payday-mode-row" role="group" aria-label="Payday schedule type">
+            <button type="button" class="pill-btn small active" id="paydayModeDomBtn" aria-pressed="true" data-i18n="day_of_month">Day of month</button>
+            <button type="button" class="pill-btn small" id="paydayModeIntervalBtn" aria-pressed="false" data-i18n="every_n_days">Every N days</button>
+          </div>
+          <div class="payday-grid">
+            <div class="payday-field" id="paydayDomField">
+              <label class="micro-label" for="paydayDomInput" data-i18n="day_of_month_1_31">Day of month (1–31)</label>
+              <div class="stepper">
+                <button type="button" class="stepper-btn" id="paydayMinusBtn" aria-label="Earlier payday">−</button>
+                <input type="number" id="paydayDomInput" class="split-num-input stepper-input" min="1" max="31" step="1" value="25" inputmode="numeric" />
+                <button type="button" class="stepper-btn" id="paydayPlusBtn" aria-label="Later payday">+</button>
+              </div>
+            </div>
+            <div class="payday-field" id="paydayIntervalField" style="display:none;">
+              <label class="micro-label" for="paydayIntervalInput" data-i18n="every_n_days">Every N days</label>
+              <input type="number" id="paydayIntervalInput" class="split-num-input" min="1" max="3650" step="1" value="30" inputmode="numeric" />
+            </div>
+            <div class="payday-field" id="paydayAnchorField" style="display:none;">
+              <label class="micro-label" for="paydayAnchorInput" data-i18n="next_payday_anchor_date">Next payday / anchor date</label>
+              <input type="date" id="paydayAnchorInput" class="text-input white" />
+            </div>
+            <div class="payday-field">
+              <label class="micro-label" for="monthlyIncomeInput" data-i18n="monthly_income">Monthly income</label>
+              <input type="text" id="monthlyIncomeInput" class="text-input tabular" placeholder="e.g. 9.5jt" autocomplete="off"  data-i18n-placeholder="ph_e_g_9_5jt" />
+            </div>
+          </div>
+          <div class="card-hint" id="nextPaydayText">Next payday —</div>
+        </div>
+
+        <div class="card" aria-label="Recurring bills and subscriptions">
+          <div class="card-title-row">
+            <div>
+              <span class="micro-label" data-i18n="recurring_bills_and_subscriptions">Recurring Bills &amp; Subscriptions</span>
+              <div class="card-hint tabular" id="recurringTotal">—</div>
+            </div>
+          </div>
+
+          <div class="wish-form">
+            <div class="meta-input-row">
+              <input type="text" id="subNameInput" class="text-input white" placeholder="Name (e.g. Rent)" aria-label="Recurring name"  data-i18n-placeholder="ph_name_e_g_rent" />
+              <input type="text" id="subCostInput" class="text-input white tabular cost-input" placeholder="Monthly cost" aria-label="Monthly cost"  data-i18n-placeholder="ph_monthly_cost" />
+            </div>
+            <div class="wish-timing-grid">
+              <div class="split-num-wrap days-wrap">
+                <span class="days-label" data-i18n="billing_day">Billing day</span>
+                <input type="number" id="subDayInput" min="1" max="31" value="1" class="split-num-input" aria-label="Billing day of month" />
+              </div>
+              <select id="subKindSelect" class="select-input white" aria-label="Kind">
+                <option value="bill" data-i18n="bill">Bill</option>
+                <option value="subscription" data-i18n="subscription">Subscription</option>
+              </select>
+            </div>
+            <label class="stress-field"><span class="micro-label" data-i18n="disable_from_optional">Disable from (optional)</span>
+              <input type="date" id="subDisableInput" class="text-input white" aria-label="Disable from date" /></label>
+            <button type="button" class="primary-btn" id="addSubBtn" data-i18n="plus_add_recurring">+ Add Recurring</button>
+          </div>
+
+          <div class="section-head slim"><span class="micro-label" data-i18n="bills">Bills</span></div>
+          <div class="list-stack" id="billsContainer"></div>
+          <div class="section-head slim"><span class="micro-label" data-i18n="subscriptions">Subscriptions</span></div>
+          <div class="list-stack" id="subscriptionsContainer"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ========================================================================
+       FLOATING iOS BOTTOM DOCK
+       ======================================================================== -->
+  <nav class="dock" id="bottomDock" aria-label="Primary">
+    <button type="button" class="dock-tab active" data-tab="timeline" id="dockTimeline" aria-current="page">
+      <svg class="dock-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5-6 4 3 8-9"/><path d="M3 21h18"/></svg>
+      <span data-i18n="timeline">Timeline</span>
+    </button>
+    <button type="button" class="dock-tab" data-tab="invest" id="dockInvest">
+      <svg class="dock-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="12" width="3.5" height="8" rx="1"/><rect x="10.25" y="7" width="3.5" height="13" rx="1"/><rect x="16.5" y="3" width="3.5" height="17" rx="1"/></svg>
+      <span data-i18n="invest_and_lab">Invest &amp; Lab</span>
+    </button>
+    <button type="button" class="dock-tab" data-tab="plan" id="dockPlan">
+      <svg class="dock-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>
+      <span data-i18n="plan_and_vaults">Plan &amp; Vaults</span>
+    </button>
+  </nav>
+
+  <!-- ========================================================================
+       MODEL EXPLAINER POPOVER (single shared, accessible)
+       ======================================================================== -->
+  <div class="info-popover" id="infoPopover" role="dialog" aria-modal="false" aria-labelledby="infoPopoverTitle" aria-describedby="infoPopoverBody" hidden>
+    <div class="info-popover-head">
+      <strong id="infoPopoverTitle" data-i18n="explainer">Explainer</strong>
+      <button type="button" class="icon-btn small" id="infoPopoverClose" aria-label="Close explainer">✕</button>
+    </div>
+    <p id="infoPopoverBody"></p>
+  </div>
+
+  <!-- ========================================================================
+       MODALS
+       ======================================================================== -->
+
+  <!-- Unified Settings -->
+  <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 class="modal-title" id="settingsModalTitle" data-i18n="settings">⚙️ Settings</h2>
+        <button type="button" class="icon-btn" data-close-modal="settingsModal" aria-label="Close settings">✕</button>
+      </div>
+
+      <div class="settings-group">
+        <span class="micro-label" data-i18n="display">Display</span>
+        <div class="settings-row">
+          <span class="settings-name" data-i18n="theme">Theme</span>
+          <div class="seg-control" role="group" aria-label="Theme">
+            <button type="button" class="seg-btn active" id="setThemeDarkBtn" aria-pressed="true" data-i18n="obsidian">Obsidian</button>
+            <button type="button" class="seg-btn" id="setThemeLightBtn" aria-pressed="false" data-i18n="light">Light</button>
+          </div>
+        </div>
+        <div class="settings-row">
+          <span class="settings-name" data-i18n="language">Language</span>
+          <div class="seg-control" role="group" aria-label="Language">
+            <button type="button" class="seg-btn active" id="setLangEnBtn" aria-pressed="true">English</button>
+            <button type="button" class="seg-btn" id="setLangIdBtn" aria-pressed="false">Bahasa Indonesia</button>
+          </div>
+        </div>
+        <div class="settings-row">
+          <span class="settings-name" data-i18n="currency">Currency</span>
+          <div class="seg-control" role="group" aria-label="Currency">
+            <button type="button" class="seg-btn active" id="setCcyIdrBtn" aria-pressed="true">IDR</button>
+            <button type="button" class="seg-btn" id="setCcyUsdBtn" aria-pressed="false">USD</button>
+          </div>
+        </div>
+        <div class="settings-row">
+          <label class="settings-name" for="fxRateInput" data-i18n="usd_to_idr_rate">USD → IDR rate</label>
+          <input type="text" id="fxRateInput" class="text-input tabular fx-input" value="16.000" inputmode="decimal" />
+        </div>
+        <div class="settings-row">
+          <span class="settings-name" data-i18n="privacy_mask">Privacy mask</span>
+          <button type="button" class="switch-toggle" id="privacyMaskSwitch" role="switch" aria-checked="false" aria-label="Privacy mask"><span class="switch-knob"></span></button>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <span class="micro-label" data-i18n="money_basics">Money Basics</span>
+        <div class="settings-row">
+          <label class="settings-name" for="hourlyWageInput" data-i18n="hourly_wage">Hourly wage</label>
+          <input type="text" id="hourlyWageInput" class="text-input tabular fx-input" placeholder="e.g. 65rb"  data-i18n-placeholder="ph_e_g_65rb" />
+        </div>
+        <div class="settings-row">
+          <span class="settings-name" data-i18n="quick_setup">Quick setup</span>
+          <button type="button" class="pill-btn" id="openSimBtn" data-i18n="starter_templates">✨ Starter Templates</button>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <span class="micro-label" data-i18n="data_and_backup">Data &amp; Backup</span>
+        <div class="storage-banner" id="storageStatus" role="status">Checking storage…</div>
+        <div class="btn-row">
+          <button type="button" class="primary-btn" id="exportJsonBtn" data-i18n="export_json">Export JSON</button>
+          <button type="button" class="primary-btn secondary" id="exportCsvBtn" data-i18n="export_csv">Export CSV</button>
+        </div>
+        <label class="primary-btn secondary file-label" for="importJsonInput">
+          Import JSON Backup
+          <input type="file" id="importJsonInput" accept=".json,application/json" />
+        </label>
+      </div>
+
+      <div class="settings-group cloud-card" id="cloudSyncCard">
+        <div class="cloud-card-head">
+          <span class="micro-label" data-i18n="account_and_sync">Account &amp; Sync</span>
+        </div>
+
+        <div class="cloud-auth" id="cloudAuthForm">
+          <input type="email" id="cloudEmailInput" class="text-input" placeholder="Email" aria-label="Email" autocomplete="email" inputmode="email"  data-i18n-placeholder="ph_email" />
+          <input type="password" id="cloudPasswordInput" class="text-input" placeholder="Password" aria-label="Password" autocomplete="current-password"  data-i18n-placeholder="ph_password" />
+          <div class="btn-row">
+            <button type="button" class="primary-btn emerald" id="cloudSignInBtn" data-i18n="sign_in">Sign In</button>
+            <button type="button" class="primary-btn secondary" id="cloudSignUpBtn" data-i18n="create_account">Create Account</button>
+          </div>
+        </div>
+
+        <div class="cloud-account" id="cloudAccountPanel" hidden>
+          <div class="settings-row">
+            <span class="settings-name" data-i18n="signed_in_as">Signed in as</span>
+            <strong class="cloud-email" id="cloudUserEmail">—</strong>
+          </div>
+          <div class="settings-row">
+            <span class="settings-name" data-i18n="status">Status</span>
+            <span class="cloud-last" id="cloudSyncStateLabel" data-i18n="synced">Synced</span>
+          </div>
+          <button type="button" class="primary-btn secondary" id="cloudSignOutBtn" data-i18n="sign_out">Sign Out</button>
+        </div>
+
+        <div class="cloud-message" id="cloudAuthMessage" role="status" aria-live="polite"></div>
+      </div>
+
+      <div class="settings-group danger">
+        <span class="micro-label" data-i18n="danger_zone">Danger Zone</span>
+        <button type="button" class="primary-btn danger-btn" id="resetDataBtn" data-i18n="reset_to_demo_data">Reset to Demo Data</button>
+        <button type="button" class="primary-btn danger-btn" id="clearAllDataBtn" data-i18n="clear_all_data_start_at_rp_0">Clear All Data (Start at Rp 0)</button>
+        <div class="card-hint" id="resetHint" data-i18n="tap_twice_to_confirm_demo_data_fills_your_accoun">Tap twice to confirm. Demo Data fills your account with sample data; Clear All Data erases everything and starts blank at Rp 0.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Balance / Floor -->
+  <div class="modal-backdrop" id="balanceModal" role="dialog" aria-modal="true" aria-labelledby="balanceModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 class="modal-title" id="balanceModalTitle" data-i18n="adjust_liquid_balance">Adjust Liquid Balance</h2>
+        <button type="button" class="icon-btn" data-close-modal="balanceModal" aria-label="Close">✕</button>
+      </div>
+      <p class="modal-desc" id="balanceModalDesc" data-i18n="align_your_timeline_with_your_real_wallet_qris_a">Align your timeline with your real wallet, QRIS and bank totals without cluttering your spending log.</p>
+      <input type="text" id="balanceModalInput" class="text-input tabular big-input" aria-label="Amount" autocomplete="off" />
+      <button type="button" class="primary-btn emerald" id="saveBalanceModalBtn" data-i18n="save_changes">Save Changes</button>
+    </div>
+  </div>
+
+  <!-- Payday Split-Lock -->
+  <div class="modal-backdrop" id="paydayModal" role="dialog" aria-modal="true" aria-labelledby="paydayModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 class="modal-title" id="paydayModalTitle" data-i18n="income_allocation">Income Allocation</h2>
+        <button type="button" class="icon-btn" data-close-modal="paydayModal" aria-label="Close">✕</button>
+      </div>
+      <p class="modal-desc">Allocate your new <strong class="tabular" id="paydayAmountText">Rp 0</strong> using your Capital Split:</p>
+      <div class="budget-pills">
+        <div class="budget-mini-card soft"><div class="micro-label" data-i18n="needs">Needs</div><div class="tabular budget-val" id="paydayNeedsVal">—</div></div>
+        <div class="budget-mini-card soft"><div class="micro-label" data-i18n="wants">Wants</div><div class="tabular budget-val" id="paydayWantsVal">—</div></div>
+        <div class="budget-mini-card soft"><div class="micro-label" data-i18n="savings">Savings</div><div class="tabular budget-val" id="paydaySavingsVal">—</div></div>
+      </div>
+      <label class="check-row">
+        <input type="checkbox" id="paydayLockFloorCheck" checked />
+        <span data-i18n="raise_protected_floor_by_the_savings_share">Raise Protected Floor by the Savings share</span>
+      </label>
+      <button type="button" class="primary-btn emerald" id="confirmPaydayBtn" data-i18n="confirm_and_lock_allocation">Confirm &amp; Lock Allocation</button>
+    </div>
+  </div>
+
+  <!-- Goal Pin -->
+  <div class="modal-backdrop" id="goalPinModal" role="dialog" aria-modal="true" aria-labelledby="goalPinModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 class="modal-title" id="goalPinModalTitle" data-i18n="savings_goal_pin">Savings Goal Pin</h2>
+        <button type="button" class="icon-btn" data-close-modal="goalPinModal" aria-label="Close">✕</button>
+      </div>
+      <p class="modal-desc" data-i18n="set_an_exact_target_balance_and_day_to_reverse_s">Set an exact target balance and day to reverse-solve your daily spending budget.</p>
+      <label class="micro-label" for="goalPinAmountInput" data-i18n="target_balance">Target Balance</label>
+      <input type="text" id="goalPinAmountInput" class="text-input tabular big-input" autocomplete="off" />
+      <label class="micro-label" for="goalPinDayInput" data-i18n="target_day_days_from_today">Target Day (days from today)</label>
+      <input type="number" id="goalPinDayInput" min="3" max="90" class="text-input tabular big-input" />
+      <button type="button" class="primary-btn emerald" id="saveGoalPinBtn" data-i18n="update_goal_pin">Update Goal Pin</button>
+    </div>
+  </div>
+
+  <!-- Edit Transaction -->
+  <div class="modal-backdrop" id="editTxModal" role="dialog" aria-modal="true" aria-labelledby="editTxModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 class="modal-title" id="editTxModalTitle" data-i18n="edit_entry">Edit Entry</h2>
+        <button type="button" class="icon-btn" data-close-modal="editTxModal" aria-label="Close">✕</button>
+      </div>
+      <label class="micro-label" for="editTxTitleInput" data-i18n="title">Title</label>
+      <input type="text" id="editTxTitleInput" class="text-input" />
+      <label class="micro-label" for="editTxAmountInput" data-i18n="amount">Amount</label>
+      <input type="text" id="editTxAmountInput" class="text-input tabular" autocomplete="off" />
+      <label class="micro-label" for="editTxCatSelect" data-i18n="category">Category</label>
+      <select id="editTxCatSelect" class="select-input">
+        <option value="Needs" data-i18n="needs">Needs</option>
+        <option value="Wants" data-i18n="wants">Wants</option>
+        <option value="Income" data-i18n="income">Income</option>
+      </select>
+      <label class="micro-label" for="editTxDateInput" data-i18n="date">Date</label>
+      <input type="date" id="editTxDateInput" class="text-input" />
+      <div class="btn-row">
+        <button type="button" class="primary-btn danger-btn" id="deleteTxBtn" data-i18n="delete">Delete</button>
+        <button type="button" class="primary-btn emerald" id="saveEditTxBtn" data-i18n="save_changes">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Asset -->
+  <div class="modal-backdrop" id="addAssetModal" role="dialog" aria-modal="true" aria-labelledby="addAssetModalTitle">
+    <div class="modal-sheet asset-sheet">
+      <div class="modal-head">
+        <h2 class="modal-title" id="addAssetModalTitle" data-i18n="add_asset">Add Asset</h2>
+        <button type="button" class="icon-btn" data-close-modal="addAssetModal" aria-label="Close">✕</button>
+      </div>
+      <input type="search" id="assetSearchInput" class="text-input" placeholder="Search popular assets…" aria-label="Search assets" autocomplete="off"  data-i18n-placeholder="ph_search_popular_assets" />
+      <div class="asset-preset-list" id="assetPresetList"></div>
+
+      <div class="asset-custom">
+        <span class="micro-label" data-i18n="custom_ticker">Custom ticker</span>
+        <div class="asset-custom-grid">
+          <label class="stress-field"><span class="micro-label" data-i18n="market">Market</span>
+            <select id="assetMarketSelect" class="select-input white" aria-label="Market">
+              <option value="IDX" data-i18n="idx_jk">IDX (.JK)</option>
+              <option value="US" data-i18n="us_global">US / Global</option>
+              <option value="CRYPTO" data-i18n="crypto">Crypto</option>
+            </select></label>
+          <label class="stress-field"><span class="micro-label" data-i18n="ticker_symbol">Ticker symbol</span>
+            <input type="text" id="assetTickerInput" class="text-input white" placeholder="e.g. BBNI or AAPL" autocapitalize="characters" autocomplete="off" aria-label="Ticker symbol"  data-i18n-placeholder="ph_e_g_bbni_or_aapl" /></label>
+          <label class="stress-field"><span class="micro-label" data-i18n="target_weight_pct_optional">Target weight % (optional)</span>
+            <input type="number" id="assetTargetInput" class="split-num-input" min="0" max="100" step="0.5" placeholder="0" inputmode="decimal" aria-label="Target weight percent"  data-i18n-placeholder="ph_0" /></label>
+          <label class="stress-field"><span class="micro-label" data-i18n="manual_fallback_price_optional">Manual / fallback price (optional)</span>
+            <input type="text" id="assetPriceInput" class="text-input white tabular" placeholder="e.g. 9850" inputmode="decimal" autocomplete="off" aria-label="Manual fallback price"  data-i18n-placeholder="ph_e_g_9850" /></label>
+        </div>
+        <div class="card-hint" id="assetResolvedHint" data-i18n="type_a_symbol_idx_tickers_get_jk_automatically">Type a symbol — IDX tickers get .JK automatically.</div>
+        <button type="button" class="primary-btn emerald" id="assetAddSubmitBtn" data-i18n="add_asset">Add Asset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Wishlist -->
+  <div class="modal-backdrop" id="editWishModal" role="dialog" aria-modal="true" aria-labelledby="editWishModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 class="modal-title" id="editWishModalTitle" data-i18n="edit_wishlist_item">Edit Wishlist Item</h2>
+        <button type="button" class="icon-btn" data-close-modal="editWishModal" aria-label="Close">✕</button>
+      </div>
+      <label class="micro-label" for="editWishNameInput" data-i18n="item_name">Item Name</label>
+      <input type="text" id="editWishNameInput" class="text-input" />
+      <label class="micro-label" for="editWishCostInput" data-i18n="estimated_cost">Estimated Cost</label>
+      <input type="text" id="editWishCostInput" class="text-input tabular" autocomplete="off" />
+      <div class="wish-timing-grid">
+        <div>
+          <label class="micro-label" for="editWishDaysInput" data-i18n="days_from_today">Days From Today</label>
+          <input type="number" id="editWishDaysInput" min="1" max="365" class="text-input tabular full-w" />
+        </div>
+        <div>
+          <label class="micro-label" for="editWishDateInput" data-i18n="target_date">Target Date</label>
+          <input type="date" id="editWishDateInput" class="text-input full-w" />
+        </div>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="primary-btn danger-btn" id="deleteWishBtn" data-i18n="delete">Delete</button>
+        <button type="button" class="primary-btn emerald" id="saveEditWishBtn" data-i18n="update_item">Update Item</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 15-Second Starter Templates -->
+  <div class="modal-backdrop" id="simStarterModal" role="dialog" aria-modal="true" aria-labelledby="simStarterTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 class="modal-title" id="simStarterTitle" data-i18n="15_second_timeline_setup">15-Second Timeline Setup</h2>
+        <button type="button" class="icon-btn" data-close-modal="simStarterModal" aria-label="Close">✕</button>
+      </div>
+      <p class="modal-desc" data-i18n="load_a_realistic_profile_instantly_or_type_your_">Load a realistic profile instantly or type your own starting numbers:</p>
+      <div class="preset-grid">
+        <button type="button" class="preset-card" data-preset="student">🎓 Student<br><span data-i18n="allowance">Allowance</span></button>
+        <button type="button" class="preset-card" data-preset="firstjob">💼 First Job<br><span data-i18n="jakarta_idr">Jakarta IDR</span></button>
+        <button type="button" class="preset-card" data-preset="freelance">💻 Freelancer<br><span data-i18n="variable">Variable</span></button>
+      </div>
+      <label class="micro-label" for="simBalanceInput" data-i18n="current_liquid_balance">Current Liquid Balance</label>
+      <input type="text" id="simBalanceInput" class="text-input tabular" value="12.500.000" autocomplete="off" />
+      <label class="micro-label" for="simIncomeInput" data-i18n="monthly_income_2">Monthly Income</label>
+      <input type="text" id="simIncomeInput" class="text-input tabular" value="9.000.000" autocomplete="off" />
+      <label class="micro-label" for="simHabitInput" data-i18n="biggest_daily_habit_e_g_coffee_plus_lunch">Biggest Daily Habit (e.g. Coffee + Lunch)</label>
+      <input type="text" id="simHabitInput" class="text-input tabular" value="75.000" autocomplete="off" />
+      <button type="button" class="primary-btn emerald" id="applySimBtn" data-i18n="generate_my_timeline">Generate My Timeline</button>
+    </div>
+  </div>
+
+  <!-- Floating Undo Toast -->
+  <div class="toast" id="appToast" role="status" aria-live="polite">
+    <span id="toastMessage" data-i18n="saved">Saved</span>
+    <button type="button" class="toast-undo" id="toastUndoBtn" style="display:none;" data-i18n="undo">Undo</button>
+  </div>
+
+  <!-- Invest & Lab spotlight tour -->
+  <div class="tour-overlay" id="tourOverlay" hidden>
+    <div class="tour-backdrop" id="tourBackdrop" aria-hidden="true"></div>
+    <div class="tour-spotlight" id="tourSpotlight" aria-hidden="true"></div>
+    <div class="tour-card" id="tourCard" role="dialog" aria-modal="true" aria-labelledby="tourTitle" aria-describedby="tourBody" tabindex="-1">
+      <div class="tour-step" id="tourStepLabel" aria-live="polite">Step 1 of 7</div>
+      <h3 class="tour-title" id="tourTitle"></h3>
+      <p class="tour-body" id="tourBody"></p>
+      <p class="tour-why" id="tourWhy"></p>
+      <div class="tour-dots" id="tourDots" aria-hidden="true"></div>
+      <div class="tour-actions">
+        <button type="button" class="tour-skip" id="tourSkipBtn" data-i18n="skip">Skip</button>
+        <span class="tour-spacer"></span>
+        <button type="button" class="pill-btn small" id="tourBackBtn" data-i18n="back">Back</button>
+        <button type="button" class="primary-btn emerald tour-next" id="tourNextBtn" data-i18n="next">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
